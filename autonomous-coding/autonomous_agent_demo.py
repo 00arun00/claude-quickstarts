@@ -14,7 +14,6 @@ Example Usage:
 
 import argparse
 import asyncio
-import os
 from pathlib import Path
 
 from agent import run_autonomous_agent
@@ -75,14 +74,6 @@ Environment Variables:
 def main() -> None:
     """Main entry point."""
     args = parse_args()
-
-    # Check for API key
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        print("Error: ANTHROPIC_API_KEY environment variable not set")
-        print("\nGet your API key from: https://console.anthropic.com/")
-        print("\nThen set it:")
-        print("  export ANTHROPIC_API_KEY='your-api-key-here'")
-        return
 
     # Automatically place projects in generations/ directory unless already specified
     project_dir = args.project_dir

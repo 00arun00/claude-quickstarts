@@ -6,7 +6,6 @@ Functions for creating and configuring the Claude Agent SDK client.
 """
 
 import json
-import os
 from pathlib import Path
 
 from claude_code_sdk import ClaudeCodeOptions, ClaudeSDKClient
@@ -37,6 +36,58 @@ BUILTIN_TOOLS = [
 ]
 
 
+def create_planning_client(model: str = "sonnet") -> ClaudeSDKClient:
+    """
+    Create a Claude SDK client specifically for task planning.
+
+    This client is used to break down high-level requests into atomic tasks.
+    It doesn't need file access or tools - just text generation.
+    """
+    import tempfile
+
+    # Create a temporary directory for the planning client
+    temp_dir = Path(tempfile.mkdtemp(prefix="planning_"))
+
+    # Minimal security settings - planning doesn't need file/tool access
+    security_settings = {
+        "permissions": {
+            "defaultMode": "deny",
+            "allow": [],
+        },
+    }
+
+    settings_file = temp_dir / ".claude_settings.json"
+    with open(settings_file, "w") as f:
+        json.dump(security_settings, f, indent=2)
+
+    return ClaudeSDKClient(
+        options=ClaudeCodeOptions(
+            model=model,
+            system_prompt="""You are a task planning expert. Your job is to break down complex requests into atomic, actionable development tasks.
+
+When given a request, analyze it and create a list of tasks that:
+- Are specific and actionable (a developer can start working immediately)
+- Focus on a single objective each
+- Are ordered logically (dependencies first)
+- Cover all aspects needed to complete the request
+
+The number of tasks depends on complexity - from 1 for simple requests to many for complex ones.
+
+Always respond with a JSON array of task objects with this structure:
+[
+  {"description": "Task description", "steps": ["Step 1", "Step 2", ...]},
+  ...
+]
+
+Only output the JSON array, no other text.""",
+            allowed_tools=[],  # No tools needed for planning
+            max_turns=1,
+            cwd=str(temp_dir.resolve()),
+            settings=str(settings_file.resolve()),
+        )
+    )
+
+
 def create_client(project_dir: Path, model: str) -> ClaudeSDKClient:
     """
     Create a Claude Agent SDK client with multi-layered security.
@@ -54,13 +105,6 @@ def create_client(project_dir: Path, model: str) -> ClaudeSDKClient:
     3. Security hooks - Bash commands validated against an allowlist
        (see security.py for ALLOWED_COMMANDS)
     """
-    api_key = os.environ.get("ANTHROPIC_API_KEY")
-    if not api_key:
-        raise ValueError(
-            "ANTHROPIC_API_KEY environment variable not set.\n"
-            "Get your API key from: https://console.anthropic.com/"
-        )
-
     # Create comprehensive security settings
     # Note: Using relative paths ("./**") restricts access to project directory
     # since cwd is set to project_dir
