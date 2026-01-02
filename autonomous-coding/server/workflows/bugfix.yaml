@@ -1,0 +1,167 @@
+# Bug Fix Workflow
+# =================
+# Streamlined workflow for diagnosing and fixing bugs.
+# Phases: reproduce -> locate -> fix -> verify
+
+id: bugfix
+name: Bug Fix
+description: |
+  Workflow optimized for diagnosing and fixing bugs.
+  Focuses on reproduction, root cause analysis, and verification.
+
+tags:
+  - bug
+  - fix
+  - debug
+
+model: sonnet
+
+phases:
+  # =========================================================================
+  # Phase 1: Reproduce
+  # =========================================================================
+  - id: reproduce
+    name: Reproduce Bug
+    description: |
+      Understand and reproduce the reported bug to confirm
+      the issue and gather diagnostic information.
+
+    weight: 20
+    estimated_minutes: 3
+
+    inputs:
+      - task.description
+
+    outputs:
+      - context.enhanced_description
+      - context.extra.reproduction_steps
+      - context.extra.expected_behavior
+      - context.extra.actual_behavior
+
+    agent_prompt: |
+      You are in the REPRODUCE phase. Your goal is to understand
+      and reproduce the reported bug.
+
+      Tasks:
+      1. Parse the bug report for key details
+      2. Identify reproduction steps
+      3. Reproduce the bug (or note if unable)
+      4. Document expected vs actual behavior
+
+      Create todos for each diagnostic step.
+      Store findings in context.
+
+    success_criteria:
+      - context.extra.reproduction_steps is set
+      - context.extra.actual_behavior is set
+
+  # =========================================================================
+  # Phase 2: Locate
+  # =========================================================================
+  - id: locate
+    name: Locate Root Cause
+    description: |
+      Find the root cause of the bug by examining code,
+      logs, and system behavior.
+
+    weight: 30
+    estimated_minutes: 5
+
+    inputs:
+      - context.extra.reproduction_steps
+      - context.extra.actual_behavior
+
+    outputs:
+      - context.relevant_files
+      - context.extra.root_cause
+      - context.extra.affected_code
+
+    agent_prompt: |
+      You are in the LOCATE phase. Your goal is to find the
+      root cause of the bug.
+
+      Tasks:
+      1. Form hypotheses about what might be wrong
+      2. Search for relevant code paths
+      3. Add debugging/logging if needed
+      4. Narrow down to the specific cause
+
+      Create todos for each investigation step.
+      Document the root cause when found.
+
+    success_criteria:
+      - context.extra.root_cause is set
+      - context.relevant_files has the affected files
+
+  # =========================================================================
+  # Phase 3: Fix
+  # =========================================================================
+  - id: fix
+    name: Implement Fix
+    description: |
+      Implement the fix for the identified root cause.
+
+    weight: 35
+    estimated_minutes: 5
+
+    inputs:
+      - context.extra.root_cause
+      - context.relevant_files
+
+    outputs:
+      - context.extra.fix_description
+      - context.extra.files_modified
+
+    creates_todos_for: fix  # Self-targeted
+
+    agent_prompt: |
+      You are in the FIX phase. Your goal is to implement
+      a correct fix for the bug.
+
+      Tasks:
+      1. Plan the minimal fix needed
+      2. Implement the fix
+      3. Add/update tests if appropriate
+      4. Clean up any debug code
+
+      Create todos for each step of the fix.
+      Keep changes minimal and focused.
+
+    success_criteria:
+      - context.extra.fix_description is set
+      - All fix todos are complete
+
+  # =========================================================================
+  # Phase 4: Verify
+  # =========================================================================
+  - id: verify
+    name: Verify Fix
+    description: |
+      Verify the fix resolves the bug without introducing regressions.
+
+    weight: 15
+    estimated_minutes: 2
+
+    inputs:
+      - context.extra.reproduction_steps
+      - context.extra.fix_description
+
+    outputs:
+      - context.verification_results
+      - context.issues_found
+
+    agent_prompt: |
+      You are in the VERIFY phase. Your goal is to confirm
+      the bug is fixed and no regressions were introduced.
+
+      Tasks:
+      1. Re-run reproduction steps (bug should not occur)
+      2. Run related tests
+      3. Check for obvious regressions
+      4. Document verification results
+
+      Create todos for each verification step.
+
+    success_criteria:
+      - context.verification_results is set
+      - Bug no longer reproduces

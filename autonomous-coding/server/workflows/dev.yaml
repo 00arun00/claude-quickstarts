@@ -1,0 +1,220 @@
+# Development Workflow
+# ====================
+# Standard development workflow with planning and verification.
+# Phases: enhance -> explore -> plan -> execute -> verify
+
+id: dev
+name: Development
+description: |
+  Standard development workflow that enhances the prompt,
+  explores the codebase, creates a plan, executes changes,
+  and verifies the results.
+
+tags:
+  - development
+  - feature
+  - standard
+
+model: sonnet
+
+phases:
+  # =========================================================================
+  # Phase 1: Enhance
+  # =========================================================================
+  - id: enhance
+    name: Enhance Prompt
+    description: |
+      Analyze and enhance the user's request to ensure clarity
+      and completeness before starting work.
+
+    weight: 10
+    estimated_minutes: 2
+
+    inputs:
+      - task.description
+
+    outputs:
+      - context.enhanced_description
+      - context.requirements
+      - context.scope
+      - context.constraints
+
+    agent_prompt: |
+      You are in the ENHANCE phase. Your goal is to deeply understand
+      the user's request and create a clear, actionable description.
+
+      Tasks:
+      1. Analyze the original request for implicit requirements
+      2. Identify the scope and boundaries
+      3. Note any constraints or dependencies
+      4. Create an enhanced description that captures the full intent
+
+      Create todos for each analysis step you take.
+      Store your findings in the task context.
+
+    success_criteria:
+      - context.enhanced_description is set
+      - context.requirements has at least one item
+      - context.scope is defined
+
+  # =========================================================================
+  # Phase 2: Explore
+  # =========================================================================
+  - id: explore
+    name: Explore Codebase
+    description: |
+      Explore the codebase to understand existing patterns,
+      find relevant files, and gather context for implementation.
+
+    weight: 15
+    estimated_minutes: 3
+
+    inputs:
+      - context.enhanced_description
+      - context.requirements
+
+    outputs:
+      - context.relevant_files
+      - context.codebase_notes
+      - context.existing_patterns
+
+    agent_prompt: |
+      You are in the EXPLORE phase. Your goal is to understand the
+      codebase and find relevant context for the task.
+
+      Tasks:
+      1. Search for files related to the feature/change
+      2. Understand existing patterns and conventions
+      3. Identify dependencies and integration points
+      4. Note any existing code that can be reused
+
+      Create todos for each exploration step.
+      Store findings in the task context.
+
+    success_criteria:
+      - context.relevant_files has at least one file
+      - context.codebase_notes is set
+
+  # =========================================================================
+  # Phase 3: Plan
+  # =========================================================================
+  - id: plan
+    name: Create Plan
+    description: |
+      Create a detailed implementation plan with specific,
+      actionable todos for the execute phase.
+
+    weight: 15
+    estimated_minutes: 3
+
+    inputs:
+      - context.enhanced_description
+      - context.requirements
+      - context.relevant_files
+      - context.existing_patterns
+
+    outputs:
+      - context.implementation_plan
+      - context.estimated_complexity
+
+    creates_todos_for: execute  # Todos created here are for execute phase
+
+    agent_prompt: |
+      You are in the PLAN phase. Your goal is to create a detailed,
+      step-by-step implementation plan.
+
+      Tasks:
+      1. Break down the work into atomic, actionable steps
+      2. Order steps by dependency (what must come first)
+      3. Estimate complexity (low/medium/high)
+      4. Identify potential risks or edge cases
+
+      IMPORTANT: Create todos for the EXECUTE phase.
+      Each todo should be a single, clear action that can be
+      completed independently.
+
+      Store the overall plan in context.implementation_plan.
+
+    success_criteria:
+      - context.implementation_plan is set
+      - At least 2 todos created for execute phase
+
+  # =========================================================================
+  # Phase 4: Execute
+  # =========================================================================
+  - id: execute
+    name: Execute Plan
+    description: |
+      Execute the implementation plan by completing each todo
+      created in the plan phase.
+
+    weight: 50
+    estimated_minutes: 15
+
+    inputs:
+      - context.implementation_plan
+      - context.relevant_files
+      - todos  # Works on todos created by plan phase
+
+    outputs:
+      - context.extra.files_modified
+      - context.extra.changes_summary
+
+    agent_prompt: |
+      You are in the EXECUTE phase. Your goal is to implement
+      the changes according to the plan.
+
+      For each todo in your list:
+      1. Mark it as in_progress when starting
+      2. Implement the change
+      3. Verify it works (basic check)
+      4. Mark it as done with a brief summary
+
+      If you discover additional work needed, add new todos.
+
+      Focus on one todo at a time. Complete it fully before
+      moving to the next.
+
+    success_criteria:
+      - All todos for this phase are done or skipped
+      - context.extra.changes_summary is set
+
+  # =========================================================================
+  # Phase 5: Verify
+  # =========================================================================
+  - id: verify
+    name: Verify Changes
+    description: |
+      Verify that the implementation is complete and working.
+      Run tests, check for regressions, and validate requirements.
+
+    weight: 10
+    estimated_minutes: 2
+
+    inputs:
+      - context.requirements
+      - context.extra.changes_summary
+
+    outputs:
+      - context.verification_results
+      - context.issues_found
+
+    agent_prompt: |
+      You are in the VERIFY phase. Your goal is to ensure the
+      implementation is complete and correct.
+
+      Tasks:
+      1. Run any existing tests
+      2. Manually verify the changes work
+      3. Check against original requirements
+      4. Look for obvious issues or regressions
+
+      Create todos for each verification step.
+      Document any issues found.
+
+      If critical issues are found, they should be noted in
+      context.issues_found for follow-up.
+
+    success_criteria:
+      - context.verification_results is set
+      - All verification todos are complete
