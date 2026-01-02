@@ -759,7 +759,7 @@ async def add_todo(task_id: str, todo_data: TodoCreate):
     task.todos.append(todo)
     store._save_tasks()
 
-    await manager.broadcast("todo:added", {
+    await manager.broadcast("task:todo_added", {
         "task_id": task_id,
         "todo": todo.model_dump()
     })
@@ -794,8 +794,9 @@ async def update_todo(task_id: str, todo_id: str, update: TodoUpdate):
 
     store._save_tasks()
 
-    await manager.broadcast("todo:updated", {
+    await manager.broadcast("task:todo_updated", {
         "task_id": task_id,
+        "todo_id": todo_id,
         "todo": todo.model_dump()
     })
 

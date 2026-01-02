@@ -52,6 +52,8 @@ export function ExecuteScreen() {
     clearLogs,
     setAgentState,
     setConnected,
+    addTaskTodo,
+    updateTaskTodo,
   } = useAppStore()
 
   // Get the full task object for the modal (will update when tasks change)
@@ -100,6 +102,26 @@ export function ExecuteScreen() {
     },
     onLogsCleared: () => {
       clearLogs()
+    },
+    onTaskWorkflowAssigned: (task) => {
+      console.log('[Execute] Task workflow assigned:', task.id, task.workflow_id)
+      updateTask(task)
+    },
+    onTaskPhaseStarted: ({ task }) => {
+      console.log('[Execute] Task phase started:', task.id, task.current_phase_id)
+      updateTask(task)
+    },
+    onTaskPhaseCompleted: ({ task }) => {
+      console.log('[Execute] Task phase completed:', task.id)
+      updateTask(task)
+    },
+    onTaskTodoAdded: ({ task_id, todo }) => {
+      console.log('[Execute] Task todo added:', task_id, todo.content)
+      addTaskTodo(task_id, todo)
+    },
+    onTaskTodoUpdated: ({ task_id, todo_id, todo }) => {
+      console.log('[Execute] Task todo updated:', task_id, todo_id, todo.status)
+      updateTaskTodo(task_id, todo_id, todo)
     },
   })
 
@@ -593,7 +615,7 @@ export function ExecuteScreen() {
       {selectedTask && (
         <TaskDetailModal
           task={selectedTask}
-          logs={logs.filter(l => l.source === selectedTask.id || l.message.includes(selectedTask.id))}
+          logs={logs.filter(l => l.task_id === selectedTask.id)}
           workflows={workflows}
           onClose={() => setSelectedTaskId(null)}
           onDelete={handleDeleteTask}
