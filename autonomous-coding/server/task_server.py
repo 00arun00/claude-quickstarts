@@ -31,12 +31,22 @@ import sys
 import uuid
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Any
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+
+# Import workflow models
+from models.workflow import (
+    WorkflowDefinition,
+    PhaseDefinition,
+    WorkflowRegistry,
+    load_workflows,
+    get_registry,
+)
+from models.task import Todo, TodoStatus, TaskContext
 
 # =============================================================================
 # Data Models
@@ -70,6 +80,13 @@ class Task(BaseModel):
     # Execution progress (real-time updates)
     execution_progress: Optional[ExecutionProgress] = None
 
+    # Workflow execution (NEW)
+    workflow_id: Optional[str] = None  # Which workflow to use
+    current_phase_id: Optional[str] = None  # Current phase
+    phase_status: dict[str, str] = Field(default_factory=dict)  # {phase_id: status}
+    context: TaskContext = Field(default_factory=TaskContext)  # Accumulated context
+    todos: list[Todo] = Field(default_factory=list)  # Phase-tagged todos
+
 
 class TaskCreate(BaseModel):
     description: str
@@ -77,6 +94,7 @@ class TaskCreate(BaseModel):
     steps: list[str] = Field(default_factory=list)
     priority: int = 2
     source: str = "user"
+    workflow_id: Optional[str] = None  # Optionally assign a workflow
 
 
 class TaskUpdate(BaseModel):
@@ -120,15 +138,17 @@ class ProjectCreate(BaseModel):
 class LogEntry(BaseModel):
     timestamp: str = Field(default_factory=lambda: datetime.now().strftime("%H:%M:%S"))
     message: str
-    level: str = "info"  # info, tool, error, success
+    level: str = "info"  # info, tool, error, success, phase
     tool: Optional[str] = None
     source: str = "agent"
     task_id: Optional[str] = None  # Associate log with specific task
+    phase_id: Optional[str] = None  # Associate log with workflow phase
 
 
 class AgentState(BaseModel):
     status: str = "stopped"  # stopped, running, paused
     current_task_id: Optional[str] = None
+    current_phase_id: Optional[str] = None  # Current workflow phase
     session_id: int = 0
 
 
@@ -369,6 +389,14 @@ async def lifespan(app: FastAPI):
     print(f"   Data directory: {DATA_DIR}")
     print(f"   Tasks loaded: {len(store.tasks)}")
     print(f"   Project: {store.project.name if store.project else 'None'}")
+
+    # Load workflows from YAML files
+    workflows_dir = Path(__file__).parent / "workflows"
+    registry = load_workflows(workflows_dir)
+    print(f"   Workflows loaded: {len(registry.list())}")
+    for w in registry.list():
+        print(f"      - {w.id}: {w.name} ({len(w.phases)} phases)")
+
     yield
     print("👋 Task Server shutting down...")
     # Clean up agent subprocess
@@ -568,6 +596,224 @@ async def reorder_task(reorder: ReorderRequest):
     })
 
     return task
+
+
+# --- Workflows ---
+
+@app.get("/api/workflows")
+async def list_workflows():
+    """List all available workflows."""
+    registry = get_registry()
+    return registry.list_summary()
+
+
+@app.get("/api/workflows/{workflow_id}")
+async def get_workflow(workflow_id: str):
+    """Get a workflow by ID with full details."""
+    registry = get_registry()
+    workflow = registry.get(workflow_id)
+    if not workflow:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    return workflow.model_dump()
+
+
+@app.post("/api/tasks/{task_id}/workflow/{workflow_id}")
+async def assign_workflow_to_task(task_id: str, workflow_id: str):
+    """Assign a workflow to a task."""
+    task = store.get_task(task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    registry = get_registry()
+    workflow = registry.get(workflow_id)
+    if not workflow:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+
+    # Assign workflow and initialize phase status
+    task.workflow_id = workflow_id
+    task.current_phase_id = None
+    task.phase_status = {phase.id: "pending" for phase in workflow.phases}
+
+    store._save_tasks()
+    await manager.broadcast("task:updated", task.model_dump())
+
+    return task
+
+
+@app.post("/api/tasks/{task_id}/phase/start")
+async def start_next_phase(task_id: str):
+    """Start the next phase of a task's workflow."""
+    task = store.get_task(task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    if not task.workflow_id:
+        raise HTTPException(status_code=400, detail="Task has no workflow assigned")
+
+    registry = get_registry()
+    workflow = registry.get(task.workflow_id)
+    if not workflow:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+
+    # Get next phase
+    next_phase = workflow.get_next_phase(task.current_phase_id)
+    if not next_phase:
+        raise HTTPException(status_code=400, detail="No more phases in workflow")
+
+    # Update phase status
+    if task.current_phase_id:
+        task.phase_status[task.current_phase_id] = "done"
+    task.current_phase_id = next_phase.id
+    task.phase_status[next_phase.id] = "in_progress"
+
+    store._save_tasks()
+
+    # Broadcast phase start
+    await manager.broadcast("task:phase_started", {
+        "task_id": task_id,
+        "phase": next_phase.model_dump()
+    })
+    await manager.broadcast("task:updated", task.model_dump())
+
+    # Log phase start
+    log = LogEntry(
+        message=f"Phase started: {next_phase.name}",
+        level="phase",
+        task_id=task_id,
+        phase_id=next_phase.id
+    )
+    store.add_log(log)
+    await manager.broadcast("log:added", log.model_dump())
+
+    return {"phase": next_phase.model_dump(), "task": task.model_dump()}
+
+
+@app.post("/api/tasks/{task_id}/phase/complete")
+async def complete_current_phase(task_id: str):
+    """Mark the current phase as complete."""
+    task = store.get_task(task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    if not task.current_phase_id:
+        raise HTTPException(status_code=400, detail="No phase in progress")
+
+    # Mark current phase as done
+    task.phase_status[task.current_phase_id] = "done"
+
+    # Log phase completion
+    log = LogEntry(
+        message=f"Phase completed: {task.current_phase_id}",
+        level="phase",
+        task_id=task_id,
+        phase_id=task.current_phase_id
+    )
+    store.add_log(log)
+    await manager.broadcast("log:added", log.model_dump())
+
+    # Check if workflow is complete
+    registry = get_registry()
+    workflow = registry.get(task.workflow_id) if task.workflow_id else None
+    if workflow:
+        next_phase = workflow.get_next_phase(task.current_phase_id)
+        if not next_phase:
+            # Workflow complete
+            task.current_phase_id = None
+            await manager.broadcast("task:workflow_completed", {"task_id": task_id})
+
+    store._save_tasks()
+    await manager.broadcast("task:updated", task.model_dump())
+    await manager.broadcast("task:phase_completed", {
+        "task_id": task_id,
+        "phase_id": task.current_phase_id
+    })
+
+    return task
+
+
+# --- Todos ---
+
+class TodoCreate(BaseModel):
+    content: str
+    source_phase: str
+    target_phase: Optional[str] = None
+
+
+class TodoUpdate(BaseModel):
+    status: Optional[str] = None
+    output: Optional[str] = None
+
+
+@app.post("/api/tasks/{task_id}/todos")
+async def add_todo(task_id: str, todo_data: TodoCreate):
+    """Add a todo to a task."""
+    task = store.get_task(task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    todo = Todo(
+        content=todo_data.content,
+        source_phase=todo_data.source_phase,
+        target_phase=todo_data.target_phase or todo_data.source_phase
+    )
+    task.todos.append(todo)
+    store._save_tasks()
+
+    await manager.broadcast("todo:added", {
+        "task_id": task_id,
+        "todo": todo.model_dump()
+    })
+
+    return todo
+
+
+@app.patch("/api/tasks/{task_id}/todos/{todo_id}")
+async def update_todo(task_id: str, todo_id: str, update: TodoUpdate):
+    """Update a todo's status or output."""
+    task = store.get_task(task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    todo = next((t for t in task.todos if t.id == todo_id), None)
+    if not todo:
+        raise HTTPException(status_code=404, detail="Todo not found")
+
+    # Update status
+    if update.status:
+        if update.status == "in_progress":
+            todo.start()
+        elif update.status == "done":
+            todo.complete(update.output)
+        elif update.status == "skipped":
+            todo.skip(update.output)
+        else:
+            todo.status = update.status
+
+    if update.output and update.status not in ("done", "skipped"):
+        todo.output = update.output
+
+    store._save_tasks()
+
+    await manager.broadcast("todo:updated", {
+        "task_id": task_id,
+        "todo": todo.model_dump()
+    })
+
+    return todo
+
+
+@app.get("/api/tasks/{task_id}/todos")
+async def list_todos(task_id: str, phase_id: Optional[str] = None):
+    """List todos for a task, optionally filtered by phase."""
+    task = store.get_task(task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    todos = task.todos
+    if phase_id:
+        todos = [t for t in todos if t.target_phase == phase_id]
+
+    return todos
 
 
 # --- Project ---
@@ -806,6 +1052,7 @@ async def websocket_endpoint(websocket: WebSocket):
     await manager.connect(websocket)
 
     # Send initial state
+    registry = get_registry()
     await websocket.send_text(json.dumps({
         "event": "init",
         "data": {
@@ -813,6 +1060,7 @@ async def websocket_endpoint(websocket: WebSocket):
             "project": store.project.model_dump() if store.project else None,
             "agent_state": store.agent_state.model_dump(),
             "logs": [l.model_dump() for l in store.get_logs(100)],
+            "workflows": registry.list_summary(),  # NEW: Include available workflows
         }
     }))
 
