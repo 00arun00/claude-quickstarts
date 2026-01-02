@@ -3,7 +3,7 @@
  */
 
 import { useEffect, useRef, useCallback, useState } from 'react'
-import type { Task, Project, LogEntry, AgentState, ExecutionProgress } from '../lib/api'
+import type { Task, Project, LogEntry, AgentState, ExecutionProgress, Workflow, Todo } from '../lib/api'
 
 const WS_URL = 'ws://localhost:8080/ws'
 
@@ -17,11 +17,30 @@ interface InitData {
   project: Project | null
   agent_state: AgentState
   logs: LogEntry[]
+  workflows: Workflow[]
 }
 
 interface TaskProgressData {
   task_id: string
   execution_progress: ExecutionProgress
+}
+
+interface TaskPhaseData {
+  task_id: string
+  phase_id: string
+  status: string
+  task: Task
+}
+
+interface TaskTodoData {
+  task_id: string
+  todo: Todo
+}
+
+interface TaskTodoUpdateData {
+  task_id: string
+  todo_id: string
+  todo: Todo
 }
 
 interface UseWebSocketOptions {
@@ -37,6 +56,12 @@ interface UseWebSocketOptions {
   onAgentStopped?: (data: { status: string }) => void
   onLogAdded?: (log: LogEntry) => void
   onLogsCleared?: () => void
+  // Workflow events
+  onTaskWorkflowAssigned?: (task: Task) => void
+  onTaskPhaseStarted?: (data: TaskPhaseData) => void
+  onTaskPhaseCompleted?: (data: TaskPhaseData) => void
+  onTaskTodoAdded?: (data: TaskTodoData) => void
+  onTaskTodoUpdated?: (data: TaskTodoUpdateData) => void
 }
 
 export function useWebSocket(options: UseWebSocketOptions = {}) {
@@ -129,6 +154,21 @@ export function useWebSocket(options: UseWebSocketOptions = {}) {
         break
       case 'logs:cleared':
         options.onLogsCleared?.()
+        break
+      case 'task:workflow_assigned':
+        options.onTaskWorkflowAssigned?.(data)
+        break
+      case 'task:phase_started':
+        options.onTaskPhaseStarted?.(data)
+        break
+      case 'task:phase_completed':
+        options.onTaskPhaseCompleted?.(data)
+        break
+      case 'task:todo_added':
+        options.onTaskTodoAdded?.(data)
+        break
+      case 'task:todo_updated':
+        options.onTaskTodoUpdated?.(data)
         break
       case 'pong':
         // Heartbeat response

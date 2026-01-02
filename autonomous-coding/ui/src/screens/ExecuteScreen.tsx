@@ -1,11 +1,11 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Play, Pause, Square, ArrowLeft, Plus, Wifi, WifiOff, Trash2, GripVertical, Terminal, Activity, Cpu, Sparkles, Code2, FlaskConical, CheckCircle2, XCircle, Clock, AlertTriangle, FileCode, X, Info, ListChecks, ScrollText, RotateCcw, Calendar, Tag, Zap, Check, Circle, Loader2 } from 'lucide-react'
+import { Play, Pause, Square, ArrowLeft, Plus, Wifi, WifiOff, Trash2, GripVertical, Terminal, Activity, Cpu, Sparkles, Code2, FlaskConical, CheckCircle2, XCircle, Clock, AlertTriangle, FileCode, X, Info, ListChecks, ScrollText, RotateCcw, Calendar, Tag, Zap, Check, Circle, Loader2, GitBranch, ChevronDown } from 'lucide-react'
 import { useAppStore } from '../stores/projectStore'
 import { useWebSocket } from '../hooks/useWebSocket'
-import { startAgent, pauseAgent, stopAgent, createTask, clearLogs as apiClearLogs, deleteTask, reorderTask, planTasks, recoverTask } from '../lib/api'
+import { startAgent, pauseAgent, stopAgent, createTask, clearLogs as apiClearLogs, deleteTask, reorderTask, planTasks, recoverTask, assignWorkflow } from '../lib/api'
 import { cn } from '../lib/utils'
-import type { Task, LogEntry } from '../lib/api'
+import type { Task, LogEntry, Workflow } from '../lib/api'
 
 type TaskStatus = 'backlog' | 'planned' | 'in_progress' | 'done' | 'failed'
 
@@ -41,6 +41,7 @@ export function ExecuteScreen() {
     logs,
     agentState,
     isConnected,
+    workflows,
     initFromServer,
     addTask,
     updateTask,
@@ -145,6 +146,20 @@ export function ExecuteScreen() {
   const handleDeleteTask = async (taskId: string) => {
     if (!confirm('Delete this task?')) return
     try { await deleteTask(taskId) } catch (e) { console.error('Failed to delete task:', e) }
+  }
+
+  const handleAssignWorkflow = async (taskId: string, workflowId: string) => {
+    try {
+      await assignWorkflow(taskId, workflowId)
+      addLog({
+        timestamp: new Date().toLocaleTimeString('en-US', { hour12: false }),
+        message: `Assigned workflow "${workflowId}" to task`,
+        level: 'info',
+        source: 'ui'
+      })
+    } catch (e) {
+      console.error('Failed to assign workflow:', e)
+    }
   }
 
   const handlePlanTasks = async () => {
@@ -488,7 +503,9 @@ export function ExecuteScreen() {
                       key={task.id}
                       task={task}
                       taskIndex={index}
+                      workflows={workflows}
                       onDelete={handleDeleteTask}
+                      onAssignWorkflow={handleAssignWorkflow}
                       onClick={(t) => setSelectedTaskId(t.id)}
                       onDragStart={handleDragStart}
                       onDragEnd={handleDragEnd}
@@ -577,6 +594,7 @@ export function ExecuteScreen() {
         <TaskDetailModal
           task={selectedTask}
           logs={logs.filter(l => l.source === selectedTask.id || l.message.includes(selectedTask.id))}
+          workflows={workflows}
           onClose={() => setSelectedTaskId(null)}
           onDelete={handleDeleteTask}
           onRecover={async (taskId: string) => {
@@ -803,7 +821,9 @@ function SubtaskDots({ steps, currentStepIndex }: { steps: string[], currentStep
 interface TaskCardProps {
   task: Task
   taskIndex: number
+  workflows: Workflow[]
   onDelete: (taskId: string) => void
+  onAssignWorkflow: (taskId: string, workflowId: string) => void
   onClick: (task: Task) => void
   onDragStart: (e: React.DragEvent, task: Task) => void
   onDragEnd: () => void
@@ -814,9 +834,13 @@ interface TaskCardProps {
   isActive?: boolean
 }
 
-function TaskCard({ task, taskIndex, onDelete, onClick, onDragStart, onDragEnd, onDragOver, onDrop, isDragging, isDraggedOver, isActive }: TaskCardProps) {
+function TaskCard({ task, taskIndex, workflows, onDelete, onAssignWorkflow, onClick, onDragStart, onDragEnd, onDragOver, onDrop, isDragging, isDraggedOver, isActive }: TaskCardProps) {
   const [showDelete, setShowDelete] = useState(false)
   const [isRecovering, setIsRecovering] = useState(false)
+  const [showWorkflowMenu, setShowWorkflowMenu] = useState(false)
+
+  // Get the assigned workflow
+  const assignedWorkflow = task.workflow_id ? workflows.find(w => w.id === task.workflow_id) : null
   const styles = categoryStyles[task.category as keyof typeof categoryStyles] || categoryStyles.functional
 
   const progress = task.execution_progress
@@ -924,6 +948,46 @@ function TaskCard({ task, taskIndex, onDelete, onClick, onDragStart, onDragEnd, 
               </span>
             )}
 
+            {/* Workflow badge/selector */}
+            <div className="relative">
+              {assignedWorkflow ? (
+                <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded border bg-violet-500/10 text-violet-400 border-violet-500/30">
+                  <GitBranch className="w-3 h-3" />
+                  {assignedWorkflow.name}
+                </span>
+              ) : (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setShowWorkflowMenu(!showWorkflowMenu)
+                  }}
+                  className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded border bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))] border-[hsl(var(--border))] hover:border-[hsl(var(--primary))] hover:text-[hsl(var(--foreground))] transition-colors"
+                >
+                  <GitBranch className="w-3 h-3" />
+                  Workflow
+                  <ChevronDown className="w-3 h-3" />
+                </button>
+              )}
+              {showWorkflowMenu && !assignedWorkflow && (
+                <div className="absolute z-10 top-full left-0 mt-1 w-40 bg-[hsl(var(--card))] border border-[hsl(var(--border))] rounded-lg shadow-lg py-1">
+                  {workflows.map((wf) => (
+                    <button
+                      key={wf.id}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onAssignWorkflow(task.id, wf.id)
+                        setShowWorkflowMenu(false)
+                      }}
+                      className="w-full text-left px-3 py-1.5 text-xs hover:bg-[hsl(var(--muted))] transition-colors"
+                    >
+                      <span className="font-medium">{wf.name}</span>
+                      <span className="text-[hsl(var(--muted-foreground))] ml-1">({wf.phases.length} phases)</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {task.source !== 'user' && (
               <span className="text-xs px-2 py-0.5 rounded bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]">
                 {task.source}
@@ -963,17 +1027,19 @@ function TaskCard({ task, taskIndex, onDelete, onClick, onDragStart, onDragEnd, 
 // TASK DETAIL MODAL
 // ============================================
 
-type TabId = 'overview' | 'subtasks' | 'logs'
+type TabId = 'overview' | 'workflow' | 'subtasks' | 'logs'
 
 interface TaskDetailModalProps {
   task: Task
   logs: LogEntry[]
+  workflows: Workflow[]
   onClose: () => void
   onDelete: (taskId: string) => void
   onRecover: (taskId: string) => Promise<void>
 }
 
-function TaskDetailModal({ task, logs, onClose, onDelete, onRecover }: TaskDetailModalProps) {
+function TaskDetailModal({ task, logs, workflows, onClose, onDelete, onRecover }: TaskDetailModalProps) {
+  const assignedWorkflow = task.workflow_id ? workflows.find(w => w.id === task.workflow_id) : null
   const [activeTab, setActiveTab] = useState<TabId>('overview')
   const [isRecovering, setIsRecovering] = useState(false)
 
@@ -1004,6 +1070,7 @@ function TaskDetailModal({ task, logs, onClose, onDelete, onRecover }: TaskDetai
 
   const tabs = [
     { id: 'overview' as TabId, label: 'Overview', icon: Info },
+    { id: 'workflow' as TabId, label: 'Workflow', icon: GitBranch, count: assignedWorkflow?.phases.length },
     { id: 'subtasks' as TabId, label: 'Steps', icon: ListChecks, count: task.steps.length },
     { id: 'logs' as TabId, label: 'Logs', icon: ScrollText, count: logs.length },
   ]
@@ -1096,6 +1163,9 @@ function TaskDetailModal({ task, logs, onClose, onDelete, onRecover }: TaskDetai
         <div className="flex-1 overflow-auto p-5">
           {activeTab === 'overview' && (
             <OverviewTab task={task} progress={progress} isStuck={isStuck} stuckDuration={stuckDuration} />
+          )}
+          {activeTab === 'workflow' && (
+            <WorkflowTab task={task} workflow={assignedWorkflow} />
           )}
           {activeTab === 'subtasks' && (
             <SubtasksTab steps={task.steps} currentStepIndex={progress?.current_step_index} />
@@ -1317,6 +1387,130 @@ function SubtasksTab({ steps, currentStepIndex }: { steps: string[]; currentStep
           </div>
         )
       })}
+    </div>
+  )
+}
+
+// Workflow Tab
+function WorkflowTab({ task, workflow }: { task: Task; workflow: Workflow | null | undefined }) {
+  if (!workflow) {
+    return (
+      <div className="flex flex-col items-center justify-center py-12 text-[hsl(var(--muted-foreground))]">
+        <GitBranch className="w-12 h-12 opacity-30 mb-3" />
+        <p className="text-sm">No workflow assigned</p>
+        <p className="text-xs mt-1">Assign a workflow from the task card to track phases</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Workflow header */}
+      <div className="p-3 rounded-lg bg-violet-500/10 border border-violet-500/20">
+        <div className="flex items-center gap-2 mb-1">
+          <GitBranch className="w-4 h-4 text-violet-400" />
+          <span className="font-medium text-violet-400">{workflow.name}</span>
+        </div>
+        <p className="text-xs text-[hsl(var(--muted-foreground))]">{workflow.description}</p>
+      </div>
+
+      {/* Phase progress */}
+      <div className="space-y-2">
+        <span className="text-sm font-medium">Phases</span>
+        {workflow.phases.map((phase, i) => {
+          const phaseStatus = task.phase_status?.[phase.id] || 'pending'
+          const isComplete = phaseStatus === 'done'
+          const isActive = phaseStatus === 'in_progress'
+
+          return (
+            <div
+              key={phase.id}
+              className={cn(
+                "flex items-start gap-3 p-3 rounded-lg border transition-all",
+                isComplete && "bg-emerald-500/5 border-emerald-500/20",
+                isActive && "bg-cyan-500/10 border-cyan-500/30",
+                !isComplete && !isActive && "bg-[hsl(var(--background))] border-[hsl(var(--border))]"
+              )}
+            >
+              <div className={cn(
+                "w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5",
+                isComplete && "bg-emerald-500 text-white",
+                isActive && "bg-cyan-500 text-white",
+                !isComplete && !isActive && "bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]"
+              )}>
+                {isComplete ? (
+                  <Check className="w-3.5 h-3.5" />
+                ) : isActive ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <span className="text-xs font-mono">{i + 1}</span>
+                )}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className={cn(
+                    "text-sm font-medium",
+                    isComplete && "text-emerald-400",
+                    isActive && "text-cyan-400",
+                    !isComplete && !isActive && "text-[hsl(var(--foreground))]"
+                  )}>
+                    {phase.name}
+                  </span>
+                  <span className="text-xs text-[hsl(var(--muted-foreground))]">
+                    ~{phase.estimated_minutes}m
+                  </span>
+                </div>
+                <p className="text-xs text-[hsl(var(--muted-foreground))] mt-0.5 line-clamp-2">
+                  {phase.description}
+                </p>
+              </div>
+              <span className={cn(
+                "text-xs px-2 py-0.5 rounded",
+                isComplete && "bg-emerald-500/20 text-emerald-400",
+                isActive && "bg-cyan-500/20 text-cyan-400",
+                !isComplete && !isActive && "bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]"
+              )}>
+                {phase.weight}%
+              </span>
+            </div>
+          )
+        })}
+      </div>
+
+      {/* Todos section */}
+      {task.todos && task.todos.length > 0 && (
+        <div className="space-y-2 mt-4">
+          <span className="text-sm font-medium">Todos</span>
+          {task.todos.map((todo) => {
+            const isComplete = todo.status === 'done'
+            const isActive = todo.status === 'in_progress'
+
+            return (
+              <div
+                key={todo.id}
+                className={cn(
+                  "flex items-start gap-2 p-2 rounded border text-sm",
+                  isComplete && "bg-emerald-500/5 border-emerald-500/20 text-emerald-400",
+                  isActive && "bg-cyan-500/5 border-cyan-500/20 text-cyan-400",
+                  !isComplete && !isActive && "bg-[hsl(var(--background))] border-[hsl(var(--border))]"
+                )}
+              >
+                {isComplete ? (
+                  <Check className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                ) : isActive ? (
+                  <Loader2 className="w-4 h-4 flex-shrink-0 mt-0.5 animate-spin" />
+                ) : (
+                  <Circle className="w-4 h-4 flex-shrink-0 mt-0.5 text-[hsl(var(--muted-foreground))]" />
+                )}
+                <span className="flex-1">{todo.content}</span>
+                <span className="text-xs text-[hsl(var(--muted-foreground))]">
+                  {todo.target_phase}
+                </span>
+              </div>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

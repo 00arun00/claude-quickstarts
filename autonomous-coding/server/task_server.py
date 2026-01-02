@@ -602,9 +602,9 @@ async def reorder_task(reorder: ReorderRequest):
 
 @app.get("/api/workflows")
 async def list_workflows():
-    """List all available workflows."""
+    """List all available workflows with full phase data."""
     registry = get_registry()
-    return registry.list_summary()
+    return [w.model_dump() for w in registry.list()]
 
 
 @app.get("/api/workflows/{workflow_id}")
@@ -1060,7 +1060,7 @@ async def websocket_endpoint(websocket: WebSocket):
             "project": store.project.model_dump() if store.project else None,
             "agent_state": store.agent_state.model_dump(),
             "logs": [l.model_dump() for l in store.get_logs(100)],
-            "workflows": registry.list_summary(),  # NEW: Include available workflows
+            "workflows": [w.model_dump() for w in registry.list()],  # Full workflow data
         }
     }))
 

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { Task, Project, LogEntry, AgentState, ExecutionProgress } from '../lib/api'
+import type { Task, Project, LogEntry, AgentState, ExecutionProgress, Workflow, Todo } from '../lib/api'
 
 interface AppStore {
   // Data
@@ -7,6 +7,7 @@ interface AppStore {
   tasks: Task[]
   logs: LogEntry[]
   agentState: AgentState
+  workflows: Workflow[]
 
   // Connection
   isConnected: boolean
@@ -22,6 +23,15 @@ interface AppStore {
   updateTasks: (tasks: Task[]) => void
   updateTaskProgress: (taskId: string, progress: ExecutionProgress) => void
   removeTask: (taskId: string) => void
+
+  // Actions - Workflows
+  setWorkflows: (workflows: Workflow[]) => void
+  getWorkflow: (workflowId: string) => Workflow | undefined
+
+  // Actions - Todos
+  updateTaskTodos: (taskId: string, todos: Todo[]) => void
+  addTaskTodo: (taskId: string, todo: Todo) => void
+  updateTaskTodo: (taskId: string, todoId: string, update: Partial<Todo>) => void
 
   // Actions - Logs
   setLogs: (logs: LogEntry[]) => void
@@ -41,15 +51,17 @@ interface AppStore {
     project: Project | null
     agent_state: AgentState
     logs: LogEntry[]
+    workflows: Workflow[]
   }) => void
 }
 
-export const useAppStore = create<AppStore>((set) => ({
+export const useAppStore = create<AppStore>((set, get) => ({
   // Initial state
   project: null,
   tasks: [],
   logs: [],
   agentState: { status: 'stopped', session_id: 0 },
+  workflows: [],
   isConnected: false,
   connectionError: null,
 
@@ -99,6 +111,39 @@ export const useAppStore = create<AppStore>((set) => ({
     tasks: state.tasks.filter(t => t.id !== taskId)
   })),
 
+  // Workflows
+  setWorkflows: (workflows) => set({ workflows }),
+
+  getWorkflow: (workflowId) => get().workflows.find(w => w.id === workflowId),
+
+  // Todos
+  updateTaskTodos: (taskId, todos) => set((state) => ({
+    tasks: state.tasks.map(t =>
+      t.id === taskId ? { ...t, todos } : t
+    )
+  })),
+
+  addTaskTodo: (taskId, todo) => set((state) => ({
+    tasks: state.tasks.map(t =>
+      t.id === taskId
+        ? { ...t, todos: [...(t.todos || []), todo] }
+        : t
+    )
+  })),
+
+  updateTaskTodo: (taskId, todoId, update) => set((state) => ({
+    tasks: state.tasks.map(t =>
+      t.id === taskId
+        ? {
+            ...t,
+            todos: (t.todos || []).map(todo =>
+              todo.id === todoId ? { ...todo, ...update } : todo
+            )
+          }
+        : t
+    )
+  })),
+
   // Logs
   setLogs: (logs) => set({ logs }),
 
@@ -121,6 +166,7 @@ export const useAppStore = create<AppStore>((set) => ({
     project: data.project,
     agentState: data.agent_state,
     logs: data.logs,
+    workflows: data.workflows || [],
   }),
 }))
 
