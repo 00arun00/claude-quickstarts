@@ -91,7 +91,18 @@ autonomous-coding/
 │   ├── app_spec.txt          # Application specification
 │   ├── initializer_prompt.md # First session prompt
 │   └── coding_prompt.md      # Continuation session prompt
-└── requirements.txt          # Python dependencies
+├── server/
+│   ├── task_server.py        # Task management server with WebSocket
+│   ├── task_agent.py         # Task execution agent
+│   ├── models/               # Data models (Task, Todo, Workflow)
+│   └── workflows/            # Workflow definitions (YAML)
+├── ui/                       # React UI for task management
+│   └── src/
+│       ├── lib/api.ts        # API client and type definitions
+│       ├── screens/          # UI screens (Execute, PlanReview)
+│       └── stores/           # State management
+├── requirements.txt          # Python dependencies
+└── COMPUTED_STEPS_DOCUMENTATION.md  # New data model documentation
 ```
 
 ## Generated Project Structure
@@ -157,6 +168,71 @@ The agent tried to run a command not in the allowlist. This is the security syst
 
 **"API key not set"**
 Ensure `ANTHROPIC_API_KEY` is exported in your shell environment.
+
+## Task Data Model
+
+### Computed Steps Architecture
+
+The autonomous coding system uses a **computed steps model** where task steps are dynamically generated from todos:
+
+- **Todos are the Source of Truth**: Each `Task` contains a `todos` array with granular action items
+- **Steps are Computed**: The `steps` array is computed from `todos[].content` at runtime
+- **Backward Compatible**: Existing UI code works without changes
+- **Workflow Integration**: Todos can be associated with specific workflow phases
+
+### Key Concepts
+
+```typescript
+interface Task {
+  // Source of truth
+  todos: Todo[]              // Granular tasks with status tracking
+
+  // Computed field (read-only)
+  steps: string[]            // Auto-computed from todos[].content
+
+  // Workflow integration
+  workflow_id?: string       // Assigned workflow
+  current_phase_id?: string  // Current execution phase
+  phase_status?: Record<string, PhaseStatus>
+}
+
+interface Todo {
+  id: string
+  content: string            // Becomes a "step"
+  status: 'pending' | 'in_progress' | 'done' | 'skipped'
+  source_phase: string       // Which phase created this todo
+  target_phase: string       // Which phase executes this todo
+  created_at: string
+  output?: string            // Result artifact
+}
+```
+
+### Why This Change?
+
+1. **Dynamic Updates**: Todos can be added during task execution
+2. **Rich Tracking**: Each todo has status, timestamps, and outputs
+3. **Workflow Support**: Todos bridge planning and execution phases
+4. **Better Progress**: Granular status instead of single step index
+5. **Backward Compatible**: UI continues to work with computed `steps`
+
+**📖 For detailed documentation, see [COMPUTED_STEPS_DOCUMENTATION.md](./COMPUTED_STEPS_DOCUMENTATION.md)**
+
+## API Documentation
+
+The system provides comprehensive REST and WebSocket APIs:
+
+- **[WORKFLOW_API.md](./WORKFLOW_API.md)** - Complete Workflow System API reference
+  - Workflow management endpoints
+  - Phase execution and control
+  - Todo management
+  - Task context and data models
+  - WebSocket events for real-time updates
+
+- **[WORKFLOW_API_SUMMARY.md](./WORKFLOW_API_SUMMARY.md)** - Quick reference guide
+  - Common usage patterns
+  - Available workflows (default, dev, bugfix)
+  - Quick start examples
+  - Best practices
 
 ## License
 
