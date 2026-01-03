@@ -14,7 +14,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
 
 # =============================================================================
@@ -186,7 +186,7 @@ class ExecutionProgressUpdate(BaseModel):
 # Task Model
 # =============================================================================
 
-TaskStatus = Literal["backlog", "planned", "in_progress", "done", "failed"]
+TaskStatus = Literal["backlog", "planned", "in_progress", "ready_for_review", "done", "failed"]
 
 
 class Task(BaseModel):
@@ -215,8 +215,14 @@ class Task(BaseModel):
     # Work items (todos from all phases)
     todos: list[Todo] = Field(default_factory=list)
 
+    # Computed field for backward compatibility
+    @computed_field
+    @property
+    def steps(self) -> list[str]:
+        """Computed from todos for backward compatibility."""
+        return [todo.content for todo in self.todos]
+
     # Legacy fields (kept for backward compatibility)
-    steps: list[str] = Field(default_factory=list)
     execution_progress: Optional[ExecutionProgress] = None
 
     # Metadata
@@ -321,7 +327,7 @@ class TaskCreate(BaseModel):
     """Request to create a new task."""
     description: str
     category: str = "functional"
-    steps: list[str] = Field(default_factory=list)
+    steps: list[str] = Field(default_factory=list)  # Converted to todos on creation
     priority: int = 2
     source: str = "user"
     workflow_id: Optional[str] = None
@@ -331,7 +337,7 @@ class TaskUpdate(BaseModel):
     """Request to update an existing task."""
     description: Optional[str] = None
     category: Optional[str] = None
-    steps: Optional[list[str]] = None
+    # Note: steps is read-only (computed from todos), use todo endpoints to modify
     status: Optional[str] = None
     priority: Optional[int] = None
     order: Optional[int] = None

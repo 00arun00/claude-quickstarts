@@ -36,7 +36,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
 # Import workflow models
 from models.workflow import (
@@ -61,7 +61,7 @@ class ExecutionProgress(BaseModel):
     message: Optional[str] = None  # Current activity description
     started_at: Optional[str] = None  # When execution started
     last_activity_at: Optional[str] = None  # Last activity timestamp (for stuck detection)
-    current_step_index: Optional[int] = None  # Which step (0-indexed) is being worked on
+    current_step_index: Optional[int] = None  # DEPRECATED: Use todos instead
     error_summary: Optional[str] = None  # Brief error description if failed
 
 
@@ -69,8 +69,7 @@ class Task(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     description: str
     category: str = "functional"  # functional, style, infra
-    steps: list[str] = Field(default_factory=list)
-    status: str = "backlog"  # backlog, planned, in_progress, done, failed
+    status: str = "backlog"  # backlog, planned, in_progress, ready_for_review, done, failed
     priority: int = 2  # 0=urgent, 1=high, 2=normal, 3=low
     order: int = 0  # Order within column (lower = higher priority)
     source: str = "user"  # Who created: user, agent, claude-xxx
@@ -80,18 +79,24 @@ class Task(BaseModel):
     # Execution progress (real-time updates)
     execution_progress: Optional[ExecutionProgress] = None
 
-    # Workflow execution (NEW)
+    # Workflow execution
     workflow_id: Optional[str] = None  # Which workflow to use
     current_phase_id: Optional[str] = None  # Current phase
     phase_status: dict[str, str] = Field(default_factory=dict)  # {phase_id: status}
     context: TaskContext = Field(default_factory=TaskContext)  # Accumulated context
     todos: list[Todo] = Field(default_factory=list)  # Phase-tagged todos
 
+    @computed_field
+    @property
+    def steps(self) -> list[str]:
+        """Computed from todos for backward compatibility."""
+        return [todo.content for todo in self.todos]
+
 
 class TaskCreate(BaseModel):
     description: str
     category: str = "functional"
-    steps: list[str] = Field(default_factory=list)
+    steps: list[str] = Field(default_factory=list)  # Converted to todos on creation
     priority: int = 2
     source: str = "user"
     workflow_id: Optional[str] = None  # Optionally assign a workflow
@@ -100,7 +105,7 @@ class TaskCreate(BaseModel):
 class TaskUpdate(BaseModel):
     description: Optional[str] = None
     category: Optional[str] = None
-    steps: Optional[list[str]] = None
+    # Note: steps is read-only (computed from todos), use todo endpoints to modify
     status: Optional[str] = None
     priority: Optional[int] = None
     order: Optional[int] = None
@@ -113,7 +118,7 @@ class ExecutionProgressUpdate(BaseModel):
     overall_progress: Optional[int] = None
     current_file: Optional[str] = None
     message: Optional[str] = None
-    current_step_index: Optional[int] = None
+    current_step_index: Optional[int] = None  # DEPRECATED: Use todos instead
     error_summary: Optional[str] = None
 
 
@@ -224,6 +229,14 @@ class DataStore:
 
         if update.status == "done":
             task.completed_at = datetime.now().isoformat()
+            # Auto-complete all phases when task is marked done
+            for phase_id in task.phase_status:
+                task.phase_status[phase_id] = "done"
+            # Auto-complete all pending todos
+            for todo in task.todos:
+                if todo.status in ("pending", "in_progress"):
+                    todo.status = "done"
+                    todo.completed_at = datetime.now().isoformat()
 
         self._save_tasks()
         return task
@@ -438,7 +451,31 @@ async def list_tasks():
 
 @app.post("/api/tasks")
 async def create_task(task_data: TaskCreate):
-    task = Task(**task_data.model_dump())
+    # Extract steps before creating task (steps is now computed, not stored)
+    incoming_steps = task_data.steps
+    task_dict = task_data.model_dump(exclude={"steps"})
+    task = Task(**task_dict)
+
+    # Auto-assign default workflow if none specified
+    if not task.workflow_id:
+        task.workflow_id = "default"
+
+    # Initialize phase_status for the workflow
+    registry = get_registry()
+    workflow = registry.get(task.workflow_id)
+    if workflow:
+        task.phase_status = {phase.id: "pending" for phase in workflow.phases}
+
+    # Convert incoming steps to todos (for backward compatibility)
+    if incoming_steps:
+        for step_content in incoming_steps:
+            todo = Todo(
+                content=step_content,
+                source_phase="input",  # Created at task input time
+                target_phase="execute",  # Default: execute during execute phase
+            )
+            task.todos.append(todo)
+
     store.add_task(task)
     await manager.broadcast("task:added", task.model_dump())
     return task
@@ -671,7 +708,9 @@ async def start_next_phase(task_id: str):
     # Broadcast phase start
     await manager.broadcast("task:phase_started", {
         "task_id": task_id,
-        "phase": next_phase.model_dump()
+        "phase_id": next_phase.id,
+        "phase": next_phase.model_dump(),
+        "task": task.model_dump()
     })
     await manager.broadcast("task:updated", task.model_dump())
 
@@ -698,6 +737,9 @@ async def complete_current_phase(task_id: str):
     if not task.current_phase_id:
         raise HTTPException(status_code=400, detail="No phase in progress")
 
+    # Capture phase ID before any modifications
+    completed_phase_id = task.current_phase_id
+
     # Mark current phase as done
     task.phase_status[task.current_phase_id] = "done"
 
@@ -717,15 +759,17 @@ async def complete_current_phase(task_id: str):
     if workflow:
         next_phase = workflow.get_next_phase(task.current_phase_id)
         if not next_phase:
-            # Workflow complete
+            # Workflow complete - transition to ready_for_review (user drags to done)
             task.current_phase_id = None
+            task.status = "ready_for_review"
             await manager.broadcast("task:workflow_completed", {"task_id": task_id})
 
     store._save_tasks()
     await manager.broadcast("task:updated", task.model_dump())
     await manager.broadcast("task:phase_completed", {
         "task_id": task_id,
-        "phase_id": task.current_phase_id
+        "phase_id": completed_phase_id,
+        "task": task.model_dump()
     })
 
     return task
@@ -792,6 +836,14 @@ async def update_todo(task_id: str, todo_id: str, update: TodoUpdate):
     if update.output and update.status not in ("done", "skipped"):
         todo.output = update.output
 
+    # Update step progress based on completed todos
+    # current_step_index = number of completed todos (so steps 0..N-1 are complete, step N is current)
+    completed_todos = sum(1 for t in task.todos if t.status in ("done", "skipped"))
+    if task.execution_progress is None:
+        task.execution_progress = ExecutionProgress()
+    task.execution_progress.current_step_index = completed_todos
+    task.execution_progress.last_activity_at = datetime.now().isoformat()
+
     store._save_tasks()
 
     await manager.broadcast("task:todo_updated", {
@@ -799,6 +851,8 @@ async def update_todo(task_id: str, todo_id: str, update: TodoUpdate):
         "todo_id": todo_id,
         "todo": todo.model_dump()
     })
+    # Also broadcast task update so step progress is visible
+    await manager.broadcast("task:updated", task.model_dump())
 
     return todo
 

@@ -19,6 +19,7 @@ import asyncio
 import httpx
 import json
 import sys
+import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
@@ -29,6 +30,9 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from claude_code_sdk import ClaudeCodeOptions, ClaudeSDKClient
 
 from client import create_client
+from workflow_executor import WorkflowExecutor, ExecutionResult
+from models.workflow import get_registry, load_workflows, WorkflowDefinition
+from models.task import Task, Todo
 
 
 # Configuration
@@ -131,204 +135,154 @@ class TaskAgent:
         except Exception as e:
             await self.log(f"Error updating task: {e}", "error")
 
+    async def update_todo(self, task_id: str, todo_id: str, status: str, output: Optional[str] = None):
+        """Update a todo's status via API."""
+        try:
+            payload = {"status": status}
+            if output:
+                payload["output"] = output
+            await self.http_client.patch(f"/tasks/{task_id}/todos/{todo_id}", json=payload)
+        except Exception as e:
+            await self.log(f"Error updating todo: {e}", "error")
+
+    async def start_next_phase(self, task_id: str):
+        """Start the next workflow phase."""
+        try:
+            resp = await self.http_client.post(f"/tasks/{task_id}/phase/start")
+            if resp.status_code == 200:
+                data = resp.json()
+                phase_name = data.get("phase", {}).get("name", "unknown")
+                await self.log(f"🔄 Phase started: {phase_name}", "info")
+                return True
+            return False
+        except Exception as e:
+            await self.log(f"Error starting phase: {e}", "error")
+            return False
+
+    async def complete_current_phase(self, task_id: str):
+        """Complete the current workflow phase."""
+        try:
+            resp = await self.http_client.post(f"/tasks/{task_id}/phase/complete")
+            if resp.status_code == 200:
+                await self.log(f"✅ Phase completed", "success")
+                return True
+            return False
+        except Exception as e:
+            await self.log(f"Error completing phase: {e}", "error")
+            return False
+
     async def execute_task(self, task: dict) -> bool:
         """
-        Execute a single task using Claude Agent SDK.
+        Execute a single task using WorkflowExecutor.
 
         Returns True if task completed successfully, False otherwise.
         """
         task_id = task["id"]
         description = task["description"]
-        steps = task.get("steps", [])
         self.current_task_id = task_id
         self.tool_count = 0
 
         await self.log(f"Starting task: {description[:50]}...", "info")
         await self.update_task(task_id, "in_progress")
 
-        # Phase 1: Planning (0-20% overall)
-        await self.update_progress(
-            task_id,
-            phase="planning",
-            phase_progress=0,
-            overall_progress=0,
-            message="Analyzing task requirements..."
-        )
-
         try:
-            # Create client for this task
-            client = create_client(self.project_dir, self.model)
+            # Convert dict to Task model
+            task_model = self._dict_to_task(task)
 
-            # Build prompt for the task
-            prompt = self._build_task_prompt(task)
+            # Load workflow from registry
+            workflow = self._get_workflow_for_task(task_model)
+            if not workflow:
+                await self.log(f"No workflow found for task, using default", "warning")
+                workflow = self._get_default_workflow()
 
-            # Update planning progress
-            await self.update_progress(
-                task_id,
-                phase="planning",
-                phase_progress=50,
-                overall_progress=10,
-                message="Creating execution plan..."
-            )
+            if not workflow:
+                raise RuntimeError("No workflow available for task execution")
 
-            async with client:
-                # Send query
-                await client.query(prompt)
+            await self.log(f"Using workflow: {workflow.name}", "info")
 
-                # Planning complete, move to coding phase (20-90% overall)
+            # Create callback wrappers
+            async def on_progress(phase: str, phase_progress: int, overall_progress: int, message: str):
                 await self.update_progress(
                     task_id,
-                    phase="coding",
-                    phase_progress=0,
-                    overall_progress=20,
-                    message="Starting implementation..."
+                    phase=phase,
+                    phase_progress=phase_progress,
+                    overall_progress=overall_progress,
+                    message=message
                 )
 
-                # Process response
-                async for msg in client.receive_response():
-                    # Check for pause/stop
-                    state = await self.get_agent_state()
-                    if state["status"] == "stopped":
-                        await self.log("Received stop signal, aborting task", "info")
-                        await self.update_progress(
-                            task_id,
-                            phase="idle",
-                            overall_progress=0,
-                            message="Stopped by user"
-                        )
-                        await self.update_task(task_id, "planned")
-                        return False
-                    if state["status"] == "paused":
-                        await self.log("Paused during task execution", "info")
-                        await self.update_progress(
-                            task_id,
-                            phase="coding",
-                            message="Paused..."
-                        )
-                        # Wait for resume or stop
-                        while True:
-                            await asyncio.sleep(PAUSE_CHECK_INTERVAL)
-                            state = await self.get_agent_state()
-                            if state["status"] == "running":
-                                await self.log("Resumed", "info")
-                                await self.update_progress(
-                                    task_id,
-                                    phase="coding",
-                                    message="Resuming..."
-                                )
-                                break
-                            if state["status"] == "stopped":
-                                await self.update_task(task_id, "planned")
-                                return False
+            async def on_log(message: str, level: str, tool: Optional[str] = None):
+                await self.log(message, level, tool, task_id)
 
-                    # Process message and update progress
-                    msg_type = type(msg).__name__
-                    if msg_type == "AssistantMessage" and hasattr(msg, "content"):
-                        for block in msg.content:
-                            block_type = type(block).__name__
+            async def on_phase_start(tid: str, phase_id: str):
+                await self.start_next_phase(tid)
+                # Check for pause/stop between phases
+                state = await self.get_agent_state()
+                if state["status"] == "stopped":
+                    raise InterruptedError("Stopped by user")
+                if state["status"] == "paused":
+                    await self.log("Paused between phases", "info")
+                    await self._wait_for_resume_or_stop()
 
-                            # Log text responses from Claude (summarized)
-                            if block_type == "TextBlock" and hasattr(block, "text"):
-                                text = block.text
-                                if len(text) > 100:
-                                    # Log first 100 chars + indicator of more
-                                    summary = text[:100].replace('\n', ' ') + f"... ({len(text)} chars)"
-                                else:
-                                    summary = text.replace('\n', ' ')
-                                await self.log(f"💬 {summary}", "info")
+            async def on_phase_complete(tid: str, phase_id: str):
+                await self.complete_current_phase(tid)
 
-                            if block_type == "ToolUseBlock" and hasattr(block, "name"):
-                                tool_name = block.name
-                                self.tool_count += 1
+            async def on_todo_update(tid: str, todo_id: str, status: str):
+                await self.update_todo(tid, todo_id, status)
 
-                                # Extract file being worked on from tool input
-                                current_file = None
-                                tool_detail = ""
-                                if hasattr(block, "input") and isinstance(block.input, dict):
-                                    inp = block.input
-                                    # Try to get file path from common tool parameters
-                                    current_file = (
-                                        inp.get("file_path") or
-                                        inp.get("path") or
-                                        inp.get("file") or
-                                        inp.get("filename")
-                                    )
-
-                                    # Build detailed log message based on tool type
-                                    if tool_name == "Read":
-                                        tool_detail = f"📖 Reading: {current_file or 'file'}"
-                                    elif tool_name == "Write":
-                                        content_preview = str(inp.get("content", ""))[:50]
-                                        tool_detail = f"📝 Writing: {current_file or 'file'} ({len(str(inp.get('content', '')))} chars)"
-                                    elif tool_name == "Edit":
-                                        old_str = str(inp.get("old_string", ""))[:30]
-                                        new_str = str(inp.get("new_string", ""))[:30]
-                                        tool_detail = f"✏️ Editing: {current_file or 'file'} - replacing '{old_str}...' with '{new_str}...'"
-                                    elif tool_name == "Bash":
-                                        cmd = str(inp.get("command", ""))[:60]
-                                        tool_detail = f"💻 Running: {cmd}"
-                                    elif tool_name == "Glob":
-                                        pattern = inp.get("pattern", "")
-                                        tool_detail = f"🔍 Searching: {pattern}"
-                                    elif tool_name == "Grep":
-                                        pattern = inp.get("pattern", "")
-                                        tool_detail = f"🔎 Grep: {pattern}"
-                                    else:
-                                        # Generic tool log
-                                        tool_detail = f"🔧 {tool_name}"
-                                        if current_file:
-                                            tool_detail += f": {current_file}"
-
-                                    if current_file and "/" in str(current_file):
-                                        # Extract just the filename for display
-                                        current_file = str(current_file).split("/")[-1]
-
-                                # Log the detailed tool usage
-                                await self.log(tool_detail or f"🔧 {tool_name}", "tool", tool_name)
-
-                                # Calculate progress based on tool usage
-                                # Assume average task uses ~20-50 tools
-                                estimated_progress = min(90, 20 + (self.tool_count * 2))
-
-                                # Build activity message for progress bar
-                                activity_msg = tool_detail or f"Using {tool_name}"
-                                if len(activity_msg) > 50:
-                                    activity_msg = activity_msg[:47] + "..."
-
-                                await self.update_progress(
-                                    task_id,
-                                    phase="coding",
-                                    phase_progress=min(100, self.tool_count * 3),
-                                    overall_progress=estimated_progress,
-                                    message=activity_msg,
-                                    current_file=current_file
-                                )
-
-                    # Log tool results too
-                    if msg_type == "ToolResultMessage" and hasattr(msg, "content"):
-                        for result in msg.content:
-                            if hasattr(result, "content"):
-                                content = str(result.content)
-                                if "error" in content.lower() or "failed" in content.lower():
-                                    # Log errors from tool results
-                                    error_preview = content[:150].replace('\n', ' ')
-                                    await self.log(f"⚠️ Tool output: {error_preview}...", "error")
-
-            # Phase 3: Complete (90-100% overall)
-            await self.update_progress(
-                task_id,
-                phase="complete",
-                phase_progress=100,
-                overall_progress=100,
-                message="Task completed successfully"
+            # Create and run executor
+            executor = WorkflowExecutor(
+                task=task_model,
+                workflow=workflow,
+                project_dir=self.project_dir,
+                model=self.model,
+                on_progress=on_progress,
+                on_log=on_log,
+                on_phase_start=on_phase_start,
+                on_phase_complete=on_phase_complete,
+                on_todo_update=on_todo_update,
             )
 
-            await self.log(f"Completed: {description[:50]}...", "success")
-            await self.update_task(task_id, "done")
-            return True
+            result: ExecutionResult = await executor.execute()
+
+            if result.success:
+                await self.update_progress(
+                    task_id,
+                    phase="complete",
+                    phase_progress=100,
+                    overall_progress=100,
+                    message="Task completed successfully"
+                )
+                await self.log(f"Completed: {description[:50]}...", "success")
+                await self.update_task(task_id, "ready_for_review")
+                return True
+            else:
+                # Keep task in_progress for user decision
+                error_msg = result.error or "Unknown error"
+                await self.log(f"Task execution failed: {error_msg[:100]}", "error")
+                await self.update_progress(
+                    task_id,
+                    phase=result.failed_phase or "failed",
+                    overall_progress=self._calculate_partial_progress(result),
+                    message="Execution failed - awaiting user decision",
+                    error_summary=error_msg[:200]
+                )
+                # Don't change status - let user decide what to do
+                return False
+
+        except InterruptedError as e:
+            # User stopped execution
+            await self.log("Received stop signal, aborting task", "info")
+            await self.update_progress(
+                task_id,
+                phase="idle",
+                overall_progress=0,
+                message="Stopped by user"
+            )
+            await self.update_task(task_id, "planned")
+            return False
 
         except Exception as e:
-            error_msg = str(e)[:100]
+            error_msg = str(e)[:200]
             await self.log(f"Task failed: {error_msg}", "error")
             await self.update_progress(
                 task_id,
@@ -337,10 +291,87 @@ class TaskAgent:
                 message="Task failed",
                 error_summary=error_msg
             )
-            await self.update_task(task_id, "failed")
+            # Keep in_progress for user to review
             return False
+
         finally:
             self.current_task_id = None
+
+    def _dict_to_task(self, task_dict: dict) -> Task:
+        """Convert API task dict to Task model."""
+        # Extract todos from dict format to Todo models
+        todos = []
+        for todo_dict in task_dict.get("todos", []):
+            todo = Todo(
+                id=todo_dict.get("id", str(uuid.uuid4())),
+                content=todo_dict.get("content", ""),
+                status=todo_dict.get("status", "pending"),
+                source_phase=todo_dict.get("source_phase", "execute"),
+                target_phase=todo_dict.get("target_phase", "execute"),
+            )
+            todos.append(todo)
+
+        return Task(
+            id=task_dict["id"],
+            description=task_dict["description"],
+            category=task_dict.get("category", "functional"),
+            priority=task_dict.get("priority", 2),
+            order=task_dict.get("order", 0),
+            workflow_id=task_dict.get("workflow_id"),
+            current_phase_id=task_dict.get("current_phase_id"),
+            status=task_dict.get("status", "planned"),
+            todos=todos,
+        )
+
+    def _get_workflow_for_task(self, task: Task) -> Optional[WorkflowDefinition]:
+        """Get workflow for a task from registry."""
+        registry = get_registry()
+
+        # If task has explicit workflow_id, use that
+        if task.workflow_id:
+            workflow = registry.get(task.workflow_id)
+            if workflow:
+                return workflow
+
+        # Try to find workflow by category
+        category_workflow_id = f"{task.category}_workflow"
+        workflow = registry.get(category_workflow_id)
+        if workflow:
+            return workflow
+
+        # Fall back to default workflow
+        return registry.get("default") or registry.get("standard")
+
+    def _get_default_workflow(self) -> Optional[WorkflowDefinition]:
+        """Get the default workflow."""
+        registry = get_registry()
+        # Try common default names
+        for name in ["default", "standard", "basic"]:
+            workflow = registry.get(name)
+            if workflow:
+                return workflow
+        # Return first available workflow
+        workflows = registry.list()
+        return workflows[0] if workflows else None
+
+    def _calculate_partial_progress(self, result: ExecutionResult) -> int:
+        """Calculate progress based on completed phases."""
+        if not result.phases_completed:
+            return 0
+        # Rough estimate: each phase is roughly equal
+        # This could be improved by looking at phase weights
+        return min(90, len(result.phases_completed) * 25)
+
+    async def _wait_for_resume_or_stop(self):
+        """Wait until agent is resumed or stopped."""
+        while True:
+            await asyncio.sleep(PAUSE_CHECK_INTERVAL)
+            state = await self.get_agent_state()
+            if state["status"] == "running":
+                await self.log("Resumed", "info")
+                return
+            if state["status"] == "stopped":
+                raise InterruptedError("Stopped by user")
 
     def _build_task_prompt(self, task: dict) -> str:
         """Build a prompt for executing a task."""
@@ -376,7 +407,12 @@ Work autonomously to complete this task. Use the available tools (Read, Write, E
     async def run(self):
         """Main agent loop."""
         self.running = True
-        await self.log("Task agent started", "info")
+
+        # Load workflows from YAML files
+        load_workflows()
+        registry = get_registry()
+        workflow_count = len(registry.list())
+        await self.log(f"Task agent started (loaded {workflow_count} workflows)", "info")
 
         while self.running:
             try:
