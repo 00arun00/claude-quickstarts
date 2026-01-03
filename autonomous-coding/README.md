@@ -199,7 +199,7 @@ interface Task {
 interface Todo {
   id: string
   content: string            // Becomes a "step"
-  status: 'pending' | 'in_progress' | 'done' | 'skipped'
+  status: 'pending' | 'in_progress' | 'done' | 'skipped' | 'unknown'
   source_phase: string       // Which phase created this todo
   target_phase: string       // Which phase executes this todo
   created_at: string
