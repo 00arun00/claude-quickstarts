@@ -1,51 +1,173 @@
-/* Import distinctive fonts - must be before tailwind */
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700&display=swap');
+/*
+ * Refined Design System
+ * Inspired by Lapce & Resend
+ * Clean, modern, luxurious, calm
+ */
+
+/* Import refined fonts */
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 @import "tailwindcss";
 
+/* ============================================
+   DESIGN TOKENS - LIGHT MODE (DEFAULT)
+   ============================================ */
 :root {
-  /* Dark command center palette */
-  --background: 222 47% 5%;
-  --background-elevated: 222 40% 8%;
-  --foreground: 210 40% 96%;
+  /* Neutral palette - warm grays */
+  --background: 0 0% 99%;
+  --background-subtle: 0 0% 97%;
+  --foreground: 240 10% 4%;
+  --foreground-muted: 240 4% 46%;
 
-  --card: 222 40% 7%;
-  --card-hover: 222 40% 10%;
-  --card-foreground: 210 40% 96%;
+  /* Card surfaces */
+  --card: 0 0% 100%;
+  --card-hover: 0 0% 98%;
+  --card-foreground: 240 10% 4%;
 
-  /* Electric cyan primary - the signature color */
-  --primary: 186 100% 50%;
-  --primary-glow: 186 100% 60%;
-  --primary-foreground: 222 47% 5%;
+  /* Primary accent - refined indigo */
+  --primary: 239 84% 67%;
+  --primary-hover: 239 84% 60%;
+  --primary-foreground: 0 0% 100%;
+  --primary-subtle: 239 84% 97%;
 
-  /* Amber for warnings and accents */
-  --warning: 38 92% 50%;
-  --warning-glow: 38 100% 60%;
+  /* Secondary */
+  --secondary: 240 5% 96%;
+  --secondary-hover: 240 5% 92%;
+  --secondary-foreground: 240 6% 10%;
 
-  /* Success - terminal green */
+  /* Semantic colors */
   --success: 142 71% 45%;
-  --success-glow: 142 80% 55%;
+  --success-subtle: 142 76% 96%;
+  --success-foreground: 142 71% 35%;
 
-  /* Error - soft red */
-  --destructive: 0 72% 51%;
-  --destructive-glow: 0 80% 60%;
+  --warning: 38 92% 50%;
+  --warning-subtle: 38 92% 95%;
+  --warning-foreground: 38 92% 40%;
+
+  --destructive: 0 84% 60%;
+  --destructive-subtle: 0 84% 97%;
+  --destructive-foreground: 0 84% 50%;
+
+  /* Borders and rings */
+  --border: 240 6% 90%;
+  --border-strong: 240 6% 80%;
+  --ring: 239 84% 67%;
 
   /* Muted elements */
-  --muted: 222 30% 12%;
-  --muted-foreground: 215 20% 55%;
+  --muted: 240 5% 96%;
+  --muted-foreground: 240 4% 46%;
 
-  --border: 222 30% 15%;
-  --border-glow: 186 50% 30%;
+  /* Radius */
+  --radius: 0.75rem;
+  --radius-sm: 0.5rem;
+  --radius-lg: 1rem;
 
-  --ring: 186 100% 50%;
-  --radius: 0.5rem;
-
-  /* Special effects */
-  --glow-intensity: 0.5;
-  --grid-color: rgba(0, 255, 255, 0.03);
+  /* Shadows */
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.03);
+  --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.04), 0 1px 2px -1px rgb(0 0 0 / 0.04);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.05);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.05), 0 4px 6px -4px rgb(0 0 0 / 0.05);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.05), 0 8px 10px -6px rgb(0 0 0 / 0.05);
 }
 
-/* Reset and base */
+/* ============================================
+   DESIGN TOKENS - DARK MODE
+   ============================================ */
+.dark, [data-theme="dark"] {
+  /* Neutral palette - rich darks */
+  --background: 240 10% 4%;
+  --background-subtle: 240 10% 6%;
+  --foreground: 0 0% 98%;
+  --foreground-muted: 240 5% 60%;
+
+  /* Card surfaces */
+  --card: 240 10% 6%;
+  --card-hover: 240 10% 8%;
+  --card-foreground: 0 0% 98%;
+
+  /* Primary accent - refined indigo */
+  --primary: 239 84% 67%;
+  --primary-hover: 239 84% 72%;
+  --primary-foreground: 0 0% 100%;
+  --primary-subtle: 239 40% 12%;
+
+  /* Secondary */
+  --secondary: 240 6% 10%;
+  --secondary-hover: 240 6% 14%;
+  --secondary-foreground: 0 0% 98%;
+
+  /* Semantic colors - adjusted for dark */
+  --success: 142 71% 50%;
+  --success-subtle: 142 40% 12%;
+  --success-foreground: 142 71% 70%;
+
+  --warning: 38 92% 55%;
+  --warning-subtle: 38 40% 12%;
+  --warning-foreground: 38 92% 70%;
+
+  --destructive: 0 84% 60%;
+  --destructive-subtle: 0 40% 12%;
+  --destructive-foreground: 0 84% 70%;
+
+  /* Borders and rings */
+  --border: 240 6% 14%;
+  --border-strong: 240 6% 20%;
+  --ring: 239 84% 67%;
+
+  /* Muted elements */
+  --muted: 240 6% 10%;
+  --muted-foreground: 240 5% 55%;
+
+  /* Shadows - more subtle in dark mode */
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.1);
+  --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.15), 0 1px 2px -1px rgb(0 0 0 / 0.15);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.2), 0 2px 4px -2px rgb(0 0 0 / 0.2);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.25), 0 4px 6px -4px rgb(0 0 0 / 0.25);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.3), 0 8px 10px -6px rgb(0 0 0 / 0.3);
+}
+
+/* Auto dark mode based on system preference */
+@media (prefers-color-scheme: dark) {
+  :root:not(.light):not([data-theme="light"]) {
+    --background: 240 10% 4%;
+    --background-subtle: 240 10% 6%;
+    --foreground: 0 0% 98%;
+    --foreground-muted: 240 5% 60%;
+    --card: 240 10% 6%;
+    --card-hover: 240 10% 8%;
+    --card-foreground: 0 0% 98%;
+    --primary: 239 84% 67%;
+    --primary-hover: 239 84% 72%;
+    --primary-foreground: 0 0% 100%;
+    --primary-subtle: 239 40% 12%;
+    --secondary: 240 6% 10%;
+    --secondary-hover: 240 6% 14%;
+    --secondary-foreground: 0 0% 98%;
+    --success: 142 71% 50%;
+    --success-subtle: 142 40% 12%;
+    --success-foreground: 142 71% 70%;
+    --warning: 38 92% 55%;
+    --warning-subtle: 38 40% 12%;
+    --warning-foreground: 38 92% 70%;
+    --destructive: 0 84% 60%;
+    --destructive-subtle: 0 40% 12%;
+    --destructive-foreground: 0 84% 70%;
+    --border: 240 6% 14%;
+    --border-strong: 240 6% 20%;
+    --ring: 239 84% 67%;
+    --muted: 240 6% 10%;
+    --muted-foreground: 240 5% 55%;
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.1);
+    --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.15), 0 1px 2px -1px rgb(0 0 0 / 0.15);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.2), 0 2px 4px -2px rgb(0 0 0 / 0.2);
+    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.25), 0 4px 6px -4px rgb(0 0 0 / 0.25);
+    --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.3), 0 8px 10px -6px rgb(0 0 0 / 0.3);
+  }
+}
+
+/* ============================================
+   BASE STYLES
+   ============================================ */
 *, *::before, *::after {
   box-sizing: border-box;
   border-color: hsl(var(--border));
@@ -54,14 +176,16 @@
 html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 body {
   margin: 0;
   background-color: hsl(var(--background));
   color: hsl(var(--foreground));
-  font-family: 'Outfit', system-ui, sans-serif;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   font-weight: 400;
+  font-feature-settings: 'ss01' on, 'ss02' on, 'cv01' on;
   line-height: 1.6;
   min-height: 100vh;
 }
@@ -70,259 +194,204 @@ body {
   min-height: 100vh;
 }
 
-/* Grid background pattern */
-.bg-grid {
-  background-image:
-    linear-gradient(var(--grid-color) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
-  background-size: 40px 40px;
-}
-
-/* Radial gradient overlay for depth */
-.bg-radial {
-  background: radial-gradient(
-    ellipse 80% 50% at 50% -20%,
-    hsla(186, 100%, 50%, 0.08),
-    transparent
-  );
-}
-
-/* Animated gradient border */
-@property --angle {
-  syntax: "<angle>";
-  initial-value: 0deg;
-  inherits: false;
-}
-
-.glow-border {
-  position: relative;
-  background: hsl(var(--card));
-  border-radius: var(--radius);
-}
-
-.glow-border::before {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  background: conic-gradient(
-    from var(--angle),
-    transparent 40%,
-    hsl(var(--primary)) 50%,
-    transparent 60%
-  );
-  animation: rotate-border 4s linear infinite;
-  z-index: -1;
-  opacity: 0.6;
-}
-
-.glow-border::after {
-  content: '';
-  position: absolute;
-  inset: 1px;
-  background: hsl(var(--card));
-  border-radius: calc(var(--radius) - 1px);
-  z-index: -1;
-}
-
-@keyframes rotate-border {
-  from { --angle: 0deg; }
-  to { --angle: 360deg; }
-}
-
-/* Pulse animation for active states */
-@keyframes pulse-glow {
-  0%, 100% {
-    box-shadow: 0 0 20px hsla(var(--primary), 0.3),
-                0 0 40px hsla(var(--primary), 0.1);
-  }
-  50% {
-    box-shadow: 0 0 30px hsla(var(--primary), 0.5),
-                0 0 60px hsla(var(--primary), 0.2);
-  }
-}
-
-.pulse-glow {
-  animation: pulse-glow 2s ease-in-out infinite;
-}
-
-/* Scan line effect */
-.scanlines::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(
-    0deg,
-    transparent,
-    transparent 2px,
-    rgba(0, 0, 0, 0.1) 2px,
-    rgba(0, 0, 0, 0.1) 4px
-  );
-  pointer-events: none;
-  opacity: 0.3;
-}
-
-/* Text glow effect */
-.text-glow {
-  text-shadow: 0 0 10px hsla(var(--primary), 0.5),
-               0 0 20px hsla(var(--primary), 0.3);
-}
-
-/* Button base styles */
-.btn-primary {
-  background: linear-gradient(
-    135deg,
-    hsl(var(--primary)) 0%,
-    hsl(186, 100%, 40%) 100%
-  );
-  color: hsl(var(--primary-foreground));
+/* ============================================
+   TYPOGRAPHY
+   ============================================ */
+.font-display {
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
   font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+.font-body {
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.font-mono {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-feature-settings: 'liga' on, 'calt' on;
+}
+
+/* ============================================
+   BUTTONS
+   ============================================ */
+.btn-primary {
+  background-color: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  font-weight: 500;
   border: none;
-  transition: all 0.2s ease;
-  box-shadow: 0 0 20px hsla(var(--primary), 0.2);
+  border-radius: var(--radius-sm);
+  transition: all 0.15s ease;
+  box-shadow: var(--shadow-sm);
 }
 
 .btn-primary:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: 0 0 30px hsla(var(--primary), 0.4),
-              0 4px 20px hsla(var(--primary), 0.3);
+  background-color: hsl(var(--primary-hover));
+  box-shadow: var(--shadow);
 }
 
 .btn-primary:active:not(:disabled) {
   transform: translateY(0);
+  box-shadow: var(--shadow-sm);
+}
+
+.btn-primary:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
 }
 
 .btn-secondary {
-  background: hsl(var(--muted));
-  color: hsl(var(--foreground));
-  border: 1px solid hsl(var(--border));
+  background-color: hsl(var(--secondary));
+  color: hsl(var(--secondary-foreground));
   font-weight: 500;
-  transition: all 0.2s ease;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-sm);
+  transition: all 0.15s ease;
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: hsl(var(--card-hover));
-  border-color: hsl(var(--border-glow));
-  box-shadow: 0 0 15px hsla(var(--primary), 0.1);
+  background-color: hsl(var(--secondary-hover));
+  border-color: hsl(var(--border-strong));
 }
 
-/* Input styles */
+.btn-ghost {
+  background-color: transparent;
+  color: hsl(var(--foreground));
+  font-weight: 500;
+  border: none;
+  border-radius: var(--radius-sm);
+  transition: all 0.15s ease;
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background-color: hsl(var(--muted));
+}
+
+/* ============================================
+   INPUTS
+   ============================================ */
 .input-field {
-  background: hsl(var(--background));
+  background-color: hsl(var(--background));
   border: 1px solid hsl(var(--border));
   color: hsl(var(--foreground));
-  font-family: 'Outfit', sans-serif;
-  transition: all 0.2s ease;
+  font-family: inherit;
+  border-radius: var(--radius-sm);
+  transition: all 0.15s ease;
 }
 
 .input-field::placeholder {
   color: hsl(var(--muted-foreground));
 }
 
+.input-field:hover:not(:focus) {
+  border-color: hsl(var(--border-strong));
+}
+
 .input-field:focus {
   outline: none;
   border-color: hsl(var(--primary));
-  box-shadow: 0 0 0 3px hsla(var(--primary), 0.15),
-              0 0 20px hsla(var(--primary), 0.1);
+  box-shadow: 0 0 0 3px hsl(var(--primary) / 0.1);
 }
 
-/* Card styles */
+/* ============================================
+   CARDS
+   ============================================ */
 .card {
-  background: hsl(var(--card));
+  background-color: hsl(var(--card));
   border: 1px solid hsl(var(--border));
-  transition: all 0.2s ease;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  transition: all 0.15s ease;
 }
 
 .card:hover {
-  border-color: hsl(var(--border-glow));
-  box-shadow: 0 0 30px hsla(var(--primary), 0.05);
+  border-color: hsl(var(--border-strong));
+  box-shadow: var(--shadow);
 }
 
-/* Status indicators */
+.card-elevated {
+  background-color: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-md);
+}
+
+/* ============================================
+   STATUS INDICATORS
+   ============================================ */
 .status-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  position: relative;
+  flex-shrink: 0;
 }
 
-.status-dot::after {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  border-radius: 50%;
-  background: inherit;
-  opacity: 0.4;
+.status-running {
+  background-color: hsl(var(--success));
+}
+
+.status-paused {
+  background-color: hsl(var(--warning));
+}
+
+.status-stopped {
+  background-color: hsl(var(--muted-foreground));
+}
+
+/* Subtle pulse for active status */
+.status-pulse {
   animation: status-pulse 2s ease-in-out infinite;
 }
 
 @keyframes status-pulse {
-  0%, 100% { transform: scale(1); opacity: 0.4; }
-  50% { transform: scale(1.5); opacity: 0; }
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
 }
 
-.status-running {
-  background: hsl(var(--success));
-  box-shadow: 0 0 10px hsl(var(--success-glow));
-}
-
-.status-paused {
-  background: hsl(var(--warning));
-  box-shadow: 0 0 10px hsl(var(--warning-glow));
-}
-
-.status-stopped {
-  background: hsl(var(--muted-foreground));
-}
-
-/* Typography */
-.font-mono {
-  font-family: 'JetBrains Mono', monospace;
-}
-
-.font-display {
-  font-family: 'Outfit', sans-serif;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-/* Scrollbar styling */
+/* ============================================
+   SCROLLBARS
+   ============================================ */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: hsl(var(--background));
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: hsl(var(--muted));
+  background: hsl(var(--muted-foreground) / 0.2);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: hsl(var(--muted-foreground));
+  background: hsl(var(--muted-foreground) / 0.3);
 }
 
-/* Selection */
+/* Firefox */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: hsl(var(--muted-foreground) / 0.2) transparent;
+}
+
+/* ============================================
+   SELECTION
+   ============================================ */
 ::selection {
-  background: hsla(var(--primary), 0.3);
+  background-color: hsl(var(--primary) / 0.15);
   color: hsl(var(--foreground));
 }
 
-/* Stagger animation helper */
-.stagger-1 { animation-delay: 0.1s; }
-.stagger-2 { animation-delay: 0.2s; }
-.stagger-3 { animation-delay: 0.3s; }
-.stagger-4 { animation-delay: 0.4s; }
-.stagger-5 { animation-delay: 0.5s; }
+/* ============================================
+   ANIMATIONS
+   ============================================ */
 
-/* Fade in animation */
+/* Fade in up - subtle entrance */
 @keyframes fade-in-up {
   from {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -331,11 +400,28 @@ body {
 }
 
 .animate-fade-in-up {
-  animation: fade-in-up 0.5s ease-out forwards;
+  animation: fade-in-up 0.3s ease-out forwards;
   opacity: 0;
 }
 
-/* Shimmer loading effect */
+/* Fade in - simple opacity */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.animate-fade-in {
+  animation: fade-in 0.2s ease-out forwards;
+}
+
+/* Stagger delays */
+.stagger-1 { animation-delay: 0.05s; }
+.stagger-2 { animation-delay: 0.1s; }
+.stagger-3 { animation-delay: 0.15s; }
+.stagger-4 { animation-delay: 0.2s; }
+.stagger-5 { animation-delay: 0.25s; }
+
+/* Shimmer loading effect - refined */
 @keyframes shimmer {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
@@ -345,177 +431,394 @@ body {
   background: linear-gradient(
     90deg,
     hsl(var(--muted)) 0%,
-    hsl(var(--card-hover)) 50%,
+    hsl(var(--muted-foreground) / 0.05) 50%,
     hsl(var(--muted)) 100%
   );
   background-size: 200% 100%;
-  animation: shimmer 1.5s infinite;
+  animation: shimmer 2s ease-in-out infinite;
+}
+
+/* Spinner */
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.animate-spin {
+  animation: spin 1s linear infinite;
 }
 
 /* ============================================
-   EXECUTION PROGRESS ANIMATIONS
+   PROGRESS BARS
    ============================================ */
 
-/* Indeterminate progress bar - smooth pulse flow */
+/* Indeterminate progress */
 @keyframes progress-indeterminate {
   0% {
     transform: translateX(-100%);
-    opacity: 0;
-  }
-  30% {
-    opacity: 1;
-  }
-  70% {
-    opacity: 1;
   }
   100% {
     transform: translateX(200%);
-    opacity: 0;
   }
-}
-
-.progress-indeterminate {
-  position: relative;
-  overflow: hidden;
 }
 
 .progress-indeterminate::after {
   content: '';
   position: absolute;
   inset: 0;
-  width: 50%;
+  width: 40%;
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(255, 255, 255, 0.3),
+    hsl(var(--primary) / 0.4),
     transparent
   );
-  animation: progress-indeterminate 1.8s ease-in-out infinite;
+  animation: progress-indeterminate 1.5s ease-in-out infinite;
 }
 
-/* Phase badge pulse for active phases */
-@keyframes phase-pulse {
-  0%, 100% {
-    box-shadow: 0 0 0 0 currentColor;
-  }
-  50% {
-    box-shadow: 0 0 0 4px transparent;
-  }
+/* Progress bar base */
+.progress-bar {
+  height: 4px;
+  background-color: hsl(var(--muted));
+  border-radius: 2px;
+  overflow: hidden;
 }
 
-.phase-active {
-  animation: phase-pulse 2s ease-in-out infinite;
+.progress-bar-fill {
+  height: 100%;
+  background-color: hsl(var(--primary));
+  border-radius: 2px;
+  transition: width 0.3s ease;
 }
 
-/* Subtle glow for active cards */
-@keyframes card-active-glow {
-  0%, 100% {
-    box-shadow:
-      0 0 0 1px hsla(186, 100%, 50%, 0.3),
-      0 0 20px hsla(186, 100%, 50%, 0.1),
-      inset 0 1px 0 hsla(186, 100%, 50%, 0.1);
-  }
-  50% {
-    box-shadow:
-      0 0 0 1px hsla(186, 100%, 50%, 0.5),
-      0 0 30px hsla(186, 100%, 50%, 0.2),
-      inset 0 1px 0 hsla(186, 100%, 50%, 0.2);
-  }
+/* ============================================
+   PHASE BADGES
+   ============================================ */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 0.125rem 0.5rem;
+  border-radius: 9999px;
+  border: 1px solid transparent;
 }
 
-.card-active-glow {
-  animation: card-active-glow 3s ease-in-out infinite;
+.badge-idle {
+  background-color: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
+  border-color: hsl(var(--border));
 }
 
-/* Typing cursor animation for activity message */
-@keyframes cursor-blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0; }
+.badge-planning {
+  background-color: hsl(270 60% 96%);
+  color: hsl(270 60% 50%);
+  border-color: hsl(270 60% 90%);
 }
 
-.cursor-blink::after {
-  content: '▋';
-  margin-left: 2px;
-  animation: cursor-blink 1s step-end infinite;
+.dark .badge-planning {
+  background-color: hsl(270 40% 15%);
+  color: hsl(270 60% 70%);
+  border-color: hsl(270 40% 25%);
+}
+
+.badge-coding {
+  background-color: hsl(var(--primary-subtle));
+  color: hsl(var(--primary));
+  border-color: hsl(var(--primary) / 0.2);
+}
+
+.badge-testing {
+  background-color: hsl(var(--warning-subtle));
+  color: hsl(var(--warning-foreground));
+  border-color: hsl(var(--warning) / 0.2);
+}
+
+.badge-complete {
+  background-color: hsl(var(--success-subtle));
+  color: hsl(var(--success-foreground));
+  border-color: hsl(var(--success) / 0.2);
+}
+
+.badge-failed {
+  background-color: hsl(var(--destructive-subtle));
+  color: hsl(var(--destructive-foreground));
+  border-color: hsl(var(--destructive) / 0.2);
+}
+
+/* ============================================
+   TASK CARDS
+   ============================================ */
+.task-card {
+  background-color: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  padding: 0.875rem;
+  transition: all 0.15s ease;
+  cursor: pointer;
+}
+
+.task-card:hover {
+  border-color: hsl(var(--border-strong));
+  box-shadow: var(--shadow);
+}
+
+.task-card-active {
+  border-color: hsl(var(--primary));
+  box-shadow: 0 0 0 1px hsl(var(--primary) / 0.1);
+}
+
+.task-card-stuck {
+  border-color: hsl(var(--warning));
+  background-color: hsl(var(--warning-subtle));
+}
+
+.task-card-failed {
+  border-color: hsl(var(--destructive) / 0.3);
+  background-color: hsl(var(--destructive-subtle));
+}
+
+.task-card-dragging {
+  opacity: 0.5;
+  transform: rotate(2deg) scale(1.02);
+}
+
+/* ============================================
+   KANBAN COLUMNS
+   ============================================ */
+.kanban-column {
+  background-color: hsl(var(--background-subtle));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  min-height: 400px;
+}
+
+.kanban-column-header {
+  padding: 0.875rem 1rem;
+  border-bottom: 1px solid hsl(var(--border));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.kanban-column-content {
+  flex: 1;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  overflow-y: auto;
+}
+
+.kanban-column-drop-target {
+  border-color: hsl(var(--primary));
+  background-color: hsl(var(--primary-subtle));
+}
+
+/* ============================================
+   MODAL
+   ============================================ */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: hsl(0 0% 0% / 0.4);
+  backdrop-filter: blur(4px);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-content {
+  position: relative;
+  background-color: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xl);
+  max-height: 85vh;
+  max-width: 640px;
+  width: calc(100% - 2rem);
+  display: flex;
+  flex-direction: column;
+  z-index: 51;
+}
+
+/* ============================================
+   LOGS PANEL
+   ============================================ */
+.log-entry {
+  padding: 0.375rem 0.5rem;
+  border-radius: var(--radius-sm);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.log-entry-error {
+  background-color: hsl(var(--destructive-subtle));
+  color: hsl(var(--destructive-foreground));
+}
+
+.log-entry-success {
+  color: hsl(var(--success-foreground));
+}
+
+.log-entry-tool {
   color: hsl(var(--primary));
 }
 
-/* Subtle tick for completed subtasks */
-@keyframes subtask-complete {
-  0% { transform: scale(0.8); opacity: 0.5; }
-  50% { transform: scale(1.2); }
-  100% { transform: scale(1); opacity: 1; }
+.log-entry-info {
+  color: hsl(var(--muted-foreground));
 }
 
-.subtask-just-completed {
-  animation: subtask-complete 0.3s ease-out;
+/* ============================================
+   TABS
+   ============================================ */
+.tab-trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: hsl(var(--muted-foreground));
+  border-bottom: 2px solid transparent;
+  transition: all 0.15s ease;
+  cursor: pointer;
 }
 
-/* Error shake */
-@keyframes error-shake {
-  0%, 100% { transform: translateX(0); }
-  20%, 60% { transform: translateX(-2px); }
-  40%, 80% { transform: translateX(2px); }
+.tab-trigger:hover {
+  color: hsl(var(--foreground));
 }
 
-.error-shake {
-  animation: error-shake 0.4s ease-out;
+.tab-trigger-active {
+  color: hsl(var(--primary));
+  border-bottom-color: hsl(var(--primary));
 }
 
-/* Duration timer tick effect */
-@keyframes timer-tick {
-  0% { opacity: 1; }
-  50% { opacity: 0.6; }
-  100% { opacity: 1; }
+/* ============================================
+   DROPDOWN MENU
+   ============================================ */
+.dropdown-menu {
+  background-color: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  padding: 0.25rem;
+  min-width: 10rem;
 }
 
-.timer-active .timer-colon {
-  animation: timer-tick 1s ease-in-out infinite;
+.dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color 0.1s ease;
 }
 
-/* Stuck task warning animations */
-@keyframes stuck-pulse {
-  0%, 100% {
-    opacity: 1;
-    box-shadow: 0 0 0 0 rgba(251, 146, 60, 0.4);
-  }
-  50% {
-    opacity: 0.8;
-    box-shadow: 0 0 0 4px rgba(251, 146, 60, 0);
-  }
+.dropdown-item:hover {
+  background-color: hsl(var(--muted));
 }
 
-.stuck-pulse {
-  animation: stuck-pulse 1.5s ease-in-out infinite;
+/* ============================================
+   CATEGORY BADGES
+   ============================================ */
+.category-functional {
+  background-color: hsl(var(--primary-subtle));
+  color: hsl(var(--primary));
+  border-color: hsl(var(--primary) / 0.2);
 }
 
-@keyframes stuck-bar-pulse {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.5;
-  }
+.category-style {
+  background-color: hsl(270 60% 96%);
+  color: hsl(270 60% 50%);
+  border-color: hsl(270 60% 90%);
+}
+
+.dark .category-style {
+  background-color: hsl(270 40% 15%);
+  color: hsl(270 60% 70%);
+  border-color: hsl(270 40% 25%);
+}
+
+.category-infra {
+  background-color: hsl(var(--warning-subtle));
+  color: hsl(var(--warning-foreground));
+  border-color: hsl(var(--warning) / 0.2);
+}
+
+/* ============================================
+   STUCK WARNING
+   ============================================ */
+.stuck-indicator {
+  background-color: hsl(var(--warning-subtle));
+  border: 1px solid hsl(var(--warning) / 0.3);
+  border-radius: var(--radius-sm);
+  padding: 0.5rem;
 }
 
 .stuck-bar {
-  animation: stuck-bar-pulse 1s ease-in-out infinite;
+  height: 4px;
+  background-color: hsl(var(--warning));
+  border-radius: 2px;
+  animation: stuck-pulse 1.5s ease-in-out infinite;
 }
 
-/* Stuck card border glow */
-@keyframes stuck-glow {
-  0%, 100% {
-    box-shadow:
-      0 0 0 1px rgba(251, 146, 60, 0.3),
-      0 0 15px rgba(251, 146, 60, 0.1);
-  }
-  50% {
-    box-shadow:
-      0 0 0 1px rgba(251, 146, 60, 0.5),
-      0 0 25px rgba(251, 146, 60, 0.2);
-  }
+@keyframes stuck-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
 }
 
-.card-stuck-glow {
-  animation: stuck-glow 2s ease-in-out infinite;
+/* ============================================
+   UTILITY CLASSES
+   ============================================ */
+.text-balance {
+  text-wrap: balance;
+}
+
+.truncate-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Focus visible styles */
+:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+/* Disabled states */
+:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ============================================
+   BACKDROP & OVERLAYS
+   ============================================ */
+.overlay-gradient {
+  background: radial-gradient(
+    ellipse 50% 50% at 50% 0%,
+    hsl(var(--primary) / 0.03),
+    transparent
+  );
+}
+
+/* ============================================
+   RESPONSIVE UTILITIES
+   ============================================ */
+@media (max-width: 768px) {
+  :root {
+    --radius: 0.5rem;
+    --radius-sm: 0.375rem;
+    --radius-lg: 0.75rem;
+  }
 }
