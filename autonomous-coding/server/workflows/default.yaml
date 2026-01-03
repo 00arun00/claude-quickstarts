@@ -1,0 +1,128 @@
+# Default Workflow
+# ================
+# Simple workflow for tasks without a specific workflow assigned.
+# Provides basic structure: plan -> execute -> verify
+
+id: default
+name: Simple Execution
+description: |
+  Default workflow for general tasks. Breaks down the task into steps,
+  executes them one by one, and verifies completion.
+
+tags:
+  - default
+  - simple
+  - general
+
+model: sonnet
+
+phases:
+  # =========================================================================
+  # Phase 1: Plan
+  # =========================================================================
+  - id: plan
+    name: Plan
+    description: |
+      Analyze the task and break it down into clear, actionable steps.
+
+    weight: 20
+    estimated_minutes: 5
+
+    inputs:
+      - task.description
+
+    outputs:
+      - context.implementation_plan
+      - context.requirements
+
+    creates_todos_for: execute
+
+    agent_prompt: |
+      You are in the PLAN phase. Your goal is to understand the task
+      and break it down into actionable steps.
+
+      Tasks:
+      1. Analyze the task description carefully
+      2. Identify what needs to be done
+      3. Break the work into small, atomic steps
+      4. Order steps by dependency
+
+      IMPORTANT: Create todos for the EXECUTE phase.
+      Each todo should be a single, clear action that can be
+      completed and verified independently.
+
+      Store your plan in context.implementation_plan.
+
+    success_criteria:
+      - context.implementation_plan is set
+      - At least 1 todo created for execute phase
+
+  # =========================================================================
+  # Phase 2: Execute
+  # =========================================================================
+  - id: execute
+    name: Execute
+    description: |
+      Execute each step from the plan, marking todos complete as you go.
+
+    weight: 60
+    estimated_minutes: 15
+
+    inputs:
+      - context.implementation_plan
+      - todos
+
+    outputs:
+      - context.extra.changes_summary
+
+    agent_prompt: |
+      You are in the EXECUTE phase. Your goal is to complete
+      each todo from your plan.
+
+      For each todo:
+      1. Mark it as in_progress when starting
+      2. Complete the work
+      3. Verify it works (basic check)
+      4. Mark it as done with a brief summary
+
+      If you discover additional work needed, add new todos.
+      Focus on one todo at a time.
+
+    success_criteria:
+      - All todos for this phase are done or skipped
+      - context.extra.changes_summary is set
+
+  # =========================================================================
+  # Phase 3: Verify
+  # =========================================================================
+  - id: verify
+    name: Verify
+    description: |
+      Verify the work is complete and meets the original requirements.
+
+    weight: 20
+    estimated_minutes: 5
+
+    inputs:
+      - task.description
+      - context.extra.changes_summary
+
+    outputs:
+      - context.verification_results
+
+    agent_prompt: |
+      You are in the VERIFY phase. Your goal is to ensure the
+      work is complete and correct.
+
+      Tasks:
+      1. Review what was done against the original task
+      2. Run any relevant tests or checks
+      3. Verify requirements are met
+      4. Note any issues or follow-up items
+
+      Create todos for each verification step.
+      Document results in context.verification_results.
+
+    success_criteria:
+      - context.verification_results is set
+      - All verification todos are complete
