@@ -13,7 +13,7 @@ export type TaskCategory = 'functional' | 'style' | 'infra'
 export type ProjectStatus = 'describing' | 'planning' | 'ready' | 'running' | 'paused' | 'completed'
 export type AgentStatus = 'stopped' | 'running' | 'paused'
 export type ExecutionPhase = 'idle' | 'planning' | 'coding' | 'testing' | 'complete' | 'failed'
-export type TodoStatus = 'pending' | 'in_progress' | 'done' | 'skipped'
+export type TodoStatus = 'pending' | 'in_progress' | 'done' | 'skipped' | 'unknown'
 export type PhaseStatus = 'pending' | 'in_progress' | 'done' | 'skipped'
 
 export interface ExecutionProgress {

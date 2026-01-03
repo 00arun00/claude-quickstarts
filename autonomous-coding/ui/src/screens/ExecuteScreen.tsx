@@ -1361,6 +1361,7 @@ function TodosTab({ task }: { task: Task }) {
           const isComplete = todo.status === 'done'
           const isActive = todo.status === 'in_progress'
           const isSkipped = todo.status === 'skipped'
+          const isUnknown = todo.status === 'unknown'
 
           return (
             <div
@@ -1370,7 +1371,8 @@ function TodosTab({ task }: { task: Task }) {
                 isComplete && "bg-[hsl(var(--success-subtle))] border-[hsl(var(--success))/0.2]",
                 isActive && "bg-[hsl(var(--primary-subtle))] border-[hsl(var(--primary))/0.2]",
                 isSkipped && "opacity-60",
-                !isComplete && !isActive && !isSkipped && "bg-[hsl(var(--background-subtle))] border-[hsl(var(--border))]"
+                isUnknown && "bg-[hsl(var(--warning-subtle))] border-[hsl(var(--warning))/0.2] opacity-75",
+                !isComplete && !isActive && !isSkipped && !isUnknown && "bg-[hsl(var(--background-subtle))] border-[hsl(var(--border))]"
               )}
             >
               <div className={cn(
@@ -1378,7 +1380,8 @@ function TodosTab({ task }: { task: Task }) {
                 isComplete && "bg-[hsl(var(--success))] text-white",
                 isActive && "bg-[hsl(var(--primary))] text-white",
                 isSkipped && "bg-slate-400 text-white",
-                !isComplete && !isActive && !isSkipped && "bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]"
+                isUnknown && "bg-[hsl(var(--warning))] text-white",
+                !isComplete && !isActive && !isSkipped && !isUnknown && "bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]"
               )}>
                 {isComplete ? (
                   <Check className="w-3.5 h-3.5" />
@@ -1386,6 +1389,8 @@ function TodosTab({ task }: { task: Task }) {
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : isSkipped ? (
                   <X className="w-3.5 h-3.5" />
+                ) : isUnknown ? (
+                  <span className="text-xs font-bold">?</span>
                 ) : (
                   <span className="text-xs font-mono">{index + 1}</span>
                 )}
@@ -1418,9 +1423,10 @@ function TodosTab({ task }: { task: Task }) {
                 isComplete && "badge-complete",
                 isActive && "badge-coding",
                 isSkipped && "badge-idle",
-                !isComplete && !isActive && !isSkipped && "badge-idle"
+                isUnknown && "bg-[hsl(var(--warning-subtle))] text-[hsl(var(--warning-foreground))]",
+                !isComplete && !isActive && !isSkipped && !isUnknown && "badge-idle"
               )}>
-                {todo.status}
+                {isUnknown ? 'Skipped/Unknown' : todo.status}
               </span>
             </div>
           )

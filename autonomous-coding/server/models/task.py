@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field, computed_field
 # Todo Model
 # =============================================================================
 
-TodoStatus = Literal["pending", "in_progress", "done", "skipped"]
+TodoStatus = Literal["pending", "in_progress", "done", "skipped", "unknown"]
 
 
 class Todo(BaseModel):
