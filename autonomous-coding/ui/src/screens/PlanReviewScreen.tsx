@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, FileCode, ListChecks, Check, RefreshCw, Plus, ChevronRight, Hash, Layers } from 'lucide-react'
+import { ArrowLeft, FileText, ListChecks, Check, RefreshCw, Plus, ChevronRight, Hash, Layers } from 'lucide-react'
 import { useProjectStore } from '../stores/projectStore'
 import { cn } from '../lib/utils'
 import type { Task } from '../lib/api'
@@ -54,9 +54,9 @@ const MOCK_TASKS: Task[] = [
 ]
 
 const categoryStyles = {
-  functional: { bg: 'bg-cyan-500/10', text: 'text-cyan-400', border: 'border-cyan-500/30' },
-  style: { bg: 'bg-violet-500/10', text: 'text-violet-400', border: 'border-violet-500/30' },
-  infra: { bg: 'bg-amber-500/10', text: 'text-amber-400', border: 'border-amber-500/30' },
+  functional: 'category-functional',
+  style: 'category-style',
+  infra: 'category-infra',
 }
 
 export function PlanReviewScreen() {
@@ -100,26 +100,26 @@ export function PlanReviewScreen() {
   const regularTasks = tasks.filter((t) => t.priority > 1).length
 
   return (
-    <div className="min-h-screen flex flex-col bg-grid">
+    <div className="min-h-screen flex flex-col bg-[hsl(var(--background))]">
       {/* Header */}
-      <header className="border-b border-[hsl(var(--border))] bg-[hsl(var(--card))]/80 backdrop-blur-sm px-6 py-4 sticky top-0 z-20">
+      <header className="border-b border-[hsl(var(--border))] bg-[hsl(var(--card))] px-6 py-4 sticky top-0 z-20">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-4">
             <button
               onClick={() => navigate('/')}
-              className="p-2.5 hover:bg-[hsl(var(--muted))] rounded-lg transition-all group"
+              className="p-2 hover:bg-[hsl(var(--muted))] rounded-lg transition-colors"
             >
-              <ArrowLeft className="w-5 h-5 group-hover:text-[hsl(var(--primary))] transition-colors" />
+              <ArrowLeft className="w-5 h-5" />
             </button>
             <div>
-              <h1 className="text-xl font-display">{project?.name || 'New Project'}</h1>
+              <h1 className="text-lg font-display">{project?.name || 'New Project'}</h1>
               <div className="flex items-center gap-3 text-sm text-[hsl(var(--muted-foreground))]">
                 <span className="flex items-center gap-1.5">
-                  <div className="w-2 h-2 rounded-full bg-[hsl(var(--primary))] animate-pulse" />
+                  <div className="w-1.5 h-1.5 rounded-full bg-[hsl(var(--primary))]" />
                   Plan Review
                 </span>
                 <span className="text-[hsl(var(--border))]">|</span>
-                <span>{tasks.length} tasks generated</span>
+                <span>{tasks.length} tasks</span>
               </div>
             </div>
           </div>
@@ -129,7 +129,7 @@ export function PlanReviewScreen() {
               onClick={handleRegenerate}
               disabled={isRegenerating}
               className={cn(
-                "btn-secondary px-4 py-2.5 rounded-lg flex items-center gap-2 text-sm",
+                "btn-secondary px-4 py-2 rounded-lg flex items-center gap-2 text-sm",
                 isRegenerating && "opacity-50 cursor-not-allowed"
               )}
             >
@@ -138,7 +138,7 @@ export function PlanReviewScreen() {
             </button>
             <button
               onClick={handleApprove}
-              className="btn-primary px-6 py-2.5 rounded-lg flex items-center gap-2 text-sm"
+              className="btn-primary px-5 py-2 rounded-lg flex items-center gap-2 text-sm"
             >
               <Check className="w-4 h-4" />
               Approve & Execute
@@ -151,56 +151,55 @@ export function PlanReviewScreen() {
       <div className="flex-1 max-w-7xl mx-auto w-full p-6">
         <div className="grid grid-cols-5 gap-6 h-[calc(100vh-120px)]">
           {/* Spec Panel - 2 columns */}
-          <div className="col-span-2 flex flex-col card rounded-xl overflow-hidden">
-            <div className="px-4 py-3 border-b border-[hsl(var(--border))] flex items-center gap-3 bg-[hsl(var(--muted))]/50">
-              <FileCode className="w-4 h-4 text-[hsl(var(--primary))]" />
-              <span className="font-medium text-sm">Generated Specification</span>
+          <div className="col-span-2 flex flex-col card overflow-hidden">
+            <div className="px-4 py-3 border-b border-[hsl(var(--border))] flex items-center gap-3 bg-[hsl(var(--background-subtle))]">
+              <FileText className="w-4 h-4 text-[hsl(var(--primary))]" />
+              <span className="font-medium text-sm">Specification</span>
             </div>
             <div className="flex-1 overflow-auto p-5">
-              <div className="prose prose-invert prose-sm max-w-none">
-                <pre className="text-sm whitespace-pre-wrap font-mono leading-relaxed text-[hsl(var(--muted-foreground))]">
-                  {MOCK_SPEC}
-                </pre>
-              </div>
+              <pre className="text-sm whitespace-pre-wrap font-mono leading-relaxed text-[hsl(var(--muted-foreground))]">
+                {MOCK_SPEC}
+              </pre>
             </div>
           </div>
 
           {/* Tasks Panel - 3 columns */}
-          <div className="col-span-3 flex flex-col card rounded-xl overflow-hidden">
-            <div className="px-4 py-3 border-b border-[hsl(var(--border))] flex items-center justify-between bg-[hsl(var(--muted))]/50">
+          <div className="col-span-3 flex flex-col card overflow-hidden">
+            <div className="px-4 py-3 border-b border-[hsl(var(--border))] flex items-center justify-between bg-[hsl(var(--background-subtle))]">
               <div className="flex items-center gap-3">
                 <ListChecks className="w-4 h-4 text-[hsl(var(--primary))]" />
-                <span className="font-medium text-sm">Task Breakdown</span>
+                <span className="font-medium text-sm">Tasks</span>
                 <div className="flex items-center gap-2 ml-2">
-                  <span className="text-xs px-2 py-0.5 rounded bg-red-500/20 text-red-400 border border-red-500/30">
+                  <span className="badge badge-failed">
                     {priorityTasks} priority
                   </span>
-                  <span className="text-xs px-2 py-0.5 rounded bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]">
+                  <span className="badge badge-idle">
                     {regularTasks} regular
                   </span>
                 </div>
               </div>
               <button
                 onClick={handleAddTask}
-                className="p-2 hover:bg-[hsl(var(--background))] rounded-lg transition-colors group"
+                className="p-2 hover:bg-[hsl(var(--muted))] rounded-lg transition-colors"
               >
-                <Plus className="w-4 h-4 group-hover:text-[hsl(var(--primary))]" />
+                <Plus className="w-4 h-4" />
               </button>
             </div>
 
             <div className="flex-1 overflow-auto p-3">
               <div className="space-y-2">
                 {tasks.map((task, index) => {
-                  const styles = categoryStyles[task.category as keyof typeof categoryStyles] || categoryStyles.functional
+                  const categoryClass = categoryStyles[task.category as keyof typeof categoryStyles] || 'category-functional'
                   const isExpanded = expandedTask === task.id
 
                   return (
                     <div
                       key={task.id}
                       className={cn(
-                        "rounded-lg border transition-all cursor-pointer group",
-                        "bg-[hsl(var(--background))] hover:border-[hsl(var(--primary))]/50",
-                        isExpanded && "border-[hsl(var(--primary))]/50 shadow-lg shadow-[hsl(var(--primary))]/5"
+                        "rounded-lg border transition-all cursor-pointer",
+                        "bg-[hsl(var(--card))] border-[hsl(var(--border))]",
+                        "hover:border-[hsl(var(--border-strong))] hover:shadow-[var(--shadow)]",
+                        isExpanded && "border-[hsl(var(--primary))] shadow-[var(--shadow-md)]"
                       )}
                       onClick={() => setExpandedTask(isExpanded ? null : task.id)}
                     >
@@ -218,16 +217,13 @@ export function PlanReviewScreen() {
                         <div className="flex-1 min-w-0">
                           <p className="text-sm leading-relaxed">{task.description}</p>
 
-                          <div className="flex items-center gap-2 mt-2">
-                            <span className={cn(
-                              "text-xs px-2 py-0.5 rounded border",
-                              styles.bg, styles.text, styles.border
-                            )}>
+                          <div className="flex items-center gap-2 mt-2 flex-wrap">
+                            <span className={cn("badge border", categoryClass)}>
                               {task.category}
                             </span>
 
                             {task.priority <= 1 && (
-                              <span className="text-xs px-2 py-0.5 rounded bg-red-500/20 text-red-400 border border-red-500/30">
+                              <span className="badge badge-failed">
                                 P{task.priority}
                               </span>
                             )}
@@ -241,7 +237,7 @@ export function PlanReviewScreen() {
                           {/* Expanded Steps */}
                           {isExpanded && (
                             <div className="mt-4 pt-3 border-t border-[hsl(var(--border))]">
-                              <p className="text-xs uppercase tracking-wider text-[hsl(var(--muted-foreground))] mb-2">
+                              <p className="text-xs font-medium text-[hsl(var(--muted-foreground))] mb-2">
                                 Verification Steps
                               </p>
                               <ol className="space-y-1.5">
