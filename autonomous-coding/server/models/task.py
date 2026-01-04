@@ -14,7 +14,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, Field, computed_field
+from pydantic import BaseModel, Field, computed_field, field_validator
 
 
 # =============================================================================
@@ -187,6 +187,10 @@ class ExecutionProgressUpdate(BaseModel):
 # =============================================================================
 
 TaskStatus = Literal["backlog", "planned", "in_progress", "ready_for_review", "done", "failed"]
+TaskPriority = Literal["urgent", "high", "normal", "low"]
+
+# Valid priority values for validation
+VALID_PRIORITIES = ("urgent", "high", "normal", "low")
 
 
 class Task(BaseModel):
@@ -201,8 +205,16 @@ class Task(BaseModel):
 
     # Categorization
     category: str = "functional"  # functional, style, infra, bug, refactor
-    priority: int = 2  # 0=urgent, 1=high, 2=normal, 3=low
+    priority: TaskPriority = "normal"  # urgent, high, normal, low
     order: int = 0  # Order within column
+
+    @field_validator("priority")
+    @classmethod
+    def validate_priority(cls, v: str) -> str:
+        """Validate priority is one of the allowed values."""
+        if v not in VALID_PRIORITIES:
+            raise ValueError(f"priority must be one of {VALID_PRIORITIES}, got '{v}'")
+        return v
 
     # Workflow execution
     workflow_id: Optional[str] = None
@@ -328,9 +340,17 @@ class TaskCreate(BaseModel):
     description: str
     category: str = "functional"
     steps: list[str] = Field(default_factory=list)  # Converted to todos on creation
-    priority: int = 2
+    priority: TaskPriority = "normal"  # urgent, high, normal, low
     source: str = "user"
     workflow_id: Optional[str] = None
+
+    @field_validator("priority")
+    @classmethod
+    def validate_priority(cls, v: str) -> str:
+        """Validate priority is one of the allowed values."""
+        if v not in VALID_PRIORITIES:
+            raise ValueError(f"priority must be one of {VALID_PRIORITIES}, got '{v}'")
+        return v
 
 
 class TaskUpdate(BaseModel):
@@ -339,7 +359,15 @@ class TaskUpdate(BaseModel):
     category: Optional[str] = None
     # Note: steps is read-only (computed from todos), use todo endpoints to modify
     status: Optional[str] = None
-    priority: Optional[int] = None
+    priority: Optional[TaskPriority] = None  # urgent, high, normal, low
     order: Optional[int] = None
     workflow_id: Optional[str] = None
     current_phase_id: Optional[str] = None
+
+    @field_validator("priority")
+    @classmethod
+    def validate_priority(cls, v: Optional[str]) -> Optional[str]:
+        """Validate priority is one of the allowed values."""
+        if v is not None and v not in VALID_PRIORITIES:
+            raise ValueError(f"priority must be one of {VALID_PRIORITIES}, got '{v}'")
+        return v

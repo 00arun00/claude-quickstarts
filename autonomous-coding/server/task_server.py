@@ -36,7 +36,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field, computed_field
+from pydantic import BaseModel, Field, computed_field, field_validator
 
 # Import workflow models
 from models.workflow import (
@@ -46,7 +46,7 @@ from models.workflow import (
     load_workflows,
     get_registry,
 )
-from models.task import Todo, TodoStatus, TaskContext
+from models.task import Todo, TodoStatus, TaskContext, TaskPriority, VALID_PRIORITIES
 
 # =============================================================================
 # Data Models
@@ -904,7 +904,15 @@ class AgentConfig(BaseModel):
 class PlanRequest(BaseModel):
     prompt: str
     category: str = "functional"
-    priority: int = 2
+    priority: TaskPriority = "normal"
+
+    @field_validator("priority")
+    @classmethod
+    def validate_priority(cls, v: str) -> str:
+        """Validate priority is one of the allowed values."""
+        if v not in VALID_PRIORITIES:
+            raise ValueError(f"priority must be one of {VALID_PRIORITIES}, got '{v}'")
+        return v
 
 
 @app.post("/api/agent/config")
