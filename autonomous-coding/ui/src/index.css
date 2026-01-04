@@ -639,11 +639,44 @@ body {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-xl);
   max-height: 85vh;
-  max-width: 640px;
   width: calc(100% - 2rem);
+  max-width: 720px;
   display: flex;
   flex-direction: column;
   z-index: 51;
+  overflow: visible; /* Allow dropdowns to render outside modal bounds */
+}
+
+/* Responsive modal sizing */
+@media (min-width: 1024px) {
+  .modal-content {
+    max-width: 800px;
+    width: 65vw;
+  }
+}
+
+@media (min-width: 1440px) {
+  .modal-content {
+    max-width: 900px;
+    width: 55vw;
+  }
+}
+
+/* Ensure footer respects modal border-radius */
+.modal-content > div:last-child {
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+/* ============================================
+   PROGRESS SUB-HEADER
+   ============================================ */
+.progress-subheader {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 20px;
+  background: hsl(var(--background-subtle));
+  border-bottom: 1px solid hsl(var(--border));
 }
 
 /* ============================================
@@ -821,4 +854,519 @@ body {
     --radius-sm: 0.375rem;
     --radius-lg: 0.75rem;
   }
+}
+
+/* ============================================
+   DESCRIPTION EDITOR V2
+   ============================================ */
+.description-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.description-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: hsl(var(--muted-foreground));
+  margin-bottom: 8px;
+}
+
+.description-preview {
+  padding: 14px 16px;
+  background: hsl(var(--background));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  font-size: 14px;
+  line-height: 1.65;
+  color: hsl(var(--foreground));
+  min-height: 100px;
+  max-height: 200px;
+  overflow-y: auto;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  position: relative;
+}
+
+.description-preview:hover {
+  border-color: hsl(var(--border-strong));
+  background: hsl(var(--card));
+}
+
+.description-preview .edit-hint-hover {
+  display: none;
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid hsl(var(--border));
+}
+
+.description-preview:hover .edit-hint-hover {
+  display: block;
+}
+
+.description-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.description-textarea {
+  width: 100%;
+  padding: 14px 16px;
+  background: hsl(var(--background));
+  border: 2px solid hsl(var(--primary));
+  border-radius: var(--radius);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  color: hsl(var(--foreground));
+  min-height: 150px;
+  max-height: 250px;
+  resize: vertical;
+  outline: none;
+}
+
+.description-textarea::placeholder {
+  color: hsl(var(--muted-foreground));
+}
+
+.edit-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.edit-hint {
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+}
+
+.edit-hint kbd {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  padding: 2px 5px;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: 3px;
+  margin: 0 2px;
+}
+
+.edit-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-sm {
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  border: 1px solid transparent;
+}
+
+.btn-cancel {
+  background: transparent;
+  border-color: hsl(var(--border));
+  color: hsl(var(--muted-foreground));
+}
+
+.btn-cancel:hover {
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+}
+
+.btn-save {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  border-color: hsl(var(--primary));
+}
+
+.btn-save:hover {
+  background: hsl(var(--primary-hover));
+}
+
+/* ============================================
+   COLLAPSIBLE DETAILS
+   ============================================ */
+.details-section {
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.details-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: hsl(var(--background));
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.details-header:hover {
+  background: hsl(var(--card));
+}
+
+.details-header span {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: hsl(var(--muted-foreground));
+}
+
+.details-chevron {
+  color: hsl(var(--muted-foreground));
+  transition: transform 0.2s ease;
+}
+
+.details-section.expanded .details-chevron {
+  transform: rotate(180deg);
+}
+
+.details-content {
+  padding: 12px 14px;
+  background: hsl(var(--background));
+  border-top: 1px solid hsl(var(--border));
+}
+
+.details-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.detail-key {
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  color: hsl(var(--muted-foreground));
+}
+
+.detail-val {
+  font-size: 13px;
+  color: hsl(var(--foreground));
+}
+
+.detail-val.mono {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+}
+
+/* ============================================
+   STATUS BADGE
+   ============================================ */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 100px;
+  font-size: 11px;
+  font-weight: 500;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  color: hsl(var(--muted-foreground));
+}
+
+.status-badge-done {
+  background: hsl(var(--success-subtle));
+  border-color: hsl(var(--success) / 0.2);
+  color: hsl(var(--success-foreground));
+}
+
+.status-badge-failed {
+  background: hsl(var(--destructive-subtle));
+  border-color: hsl(var(--destructive) / 0.2);
+  color: hsl(var(--destructive-foreground));
+}
+
+/* ============================================
+   EDITABLE BADGE VARIANTS
+   ============================================ */
+.editable-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  border: 1px solid transparent;
+}
+
+.editable-badge:hover {
+  filter: brightness(1.1);
+}
+
+.editable-badge.active {
+  box-shadow: 0 0 0 2px hsl(var(--primary) / 0.3);
+}
+
+/* Priority badge - orange/amber tint */
+.editable-badge-priority {
+  background: linear-gradient(135deg, hsl(25 95% 53% / 0.15), hsl(38 92% 50% / 0.12));
+  color: hsl(25 95% 60%);
+  border-color: hsl(25 95% 50% / 0.25);
+}
+
+.editable-badge-priority:hover {
+  background: linear-gradient(135deg, hsl(25 95% 53% / 0.22), hsl(38 92% 50% / 0.18));
+  border-color: hsl(25 95% 50% / 0.4);
+}
+
+/* Category badge - purple/violet tint */
+.editable-badge-category {
+  background: linear-gradient(135deg, hsl(270 60% 60% / 0.15), hsl(280 65% 55% / 0.12));
+  color: hsl(270 70% 72%);
+  border-color: hsl(270 60% 55% / 0.25);
+}
+
+.editable-badge-category:hover {
+  background: linear-gradient(135deg, hsl(270 60% 60% / 0.22), hsl(280 65% 55% / 0.18));
+  border-color: hsl(270 60% 55% / 0.4);
+}
+
+/* ============================================
+   INLINE TASK CREATION FORM
+   Option 1: Minimal Floating
+   ============================================ */
+.inline-task-form {
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--primary) / 0.4);
+  border-radius: 10px;
+  padding: 14px;
+  box-shadow:
+    0 4px 12px hsl(var(--background) / 0.5),
+    0 0 0 1px hsl(var(--primary) / 0.1),
+    inset 0 1px 0 hsl(var(--foreground) / 0.02);
+  animation: inline-form-enter 0.2s ease-out;
+}
+
+@keyframes inline-form-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.inline-task-form:focus-within {
+  border-color: hsl(var(--primary) / 0.6);
+  box-shadow:
+    0 4px 16px hsl(var(--background) / 0.6),
+    0 0 0 3px hsl(var(--primary) / 0.1),
+    inset 0 1px 0 hsl(var(--foreground) / 0.02);
+}
+
+/* Form title input */
+.inline-task-input {
+  width: 100%;
+  background: hsl(var(--background-subtle));
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-family: inherit;
+  color: hsl(var(--foreground));
+  transition: all 0.15s ease;
+}
+
+.inline-task-input::placeholder {
+  color: hsl(var(--muted-foreground));
+}
+
+.inline-task-input:focus {
+  outline: none;
+  border-color: hsl(var(--primary));
+  box-shadow: 0 0 0 3px hsl(var(--primary) / 0.1);
+}
+
+/* Add description link */
+.inline-task-add-desc {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: hsl(var(--muted-foreground));
+  margin-top: 10px;
+  padding: 4px 0;
+  cursor: pointer;
+  transition: color 0.15s ease;
+  background: none;
+  border: none;
+}
+
+.inline-task-add-desc:hover {
+  color: hsl(var(--primary));
+}
+
+.inline-task-add-desc svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* Description textarea */
+.inline-task-textarea {
+  width: 100%;
+  background: hsl(var(--background-subtle));
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-family: inherit;
+  color: hsl(var(--foreground));
+  margin-top: 10px;
+  min-height: 60px;
+  resize: none;
+  transition: all 0.15s ease;
+}
+
+.inline-task-textarea::placeholder {
+  color: hsl(var(--muted-foreground));
+}
+
+.inline-task-textarea:focus {
+  outline: none;
+  border-color: hsl(var(--primary));
+  box-shadow: 0 0 0 3px hsl(var(--primary) / 0.1);
+}
+
+/* Selectors row */
+.inline-task-selectors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+/* Badge selector base for inline form */
+.inline-badge-selector {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  border: 1px solid transparent;
+}
+
+.inline-badge-priority {
+  background: linear-gradient(135deg, hsl(25 95% 53% / 0.15), hsl(38 92% 50% / 0.1));
+  color: hsl(25 95% 60%);
+  border-color: hsl(25 95% 50% / 0.2);
+}
+
+.inline-badge-priority:hover {
+  background: linear-gradient(135deg, hsl(25 95% 53% / 0.25), hsl(38 92% 50% / 0.15));
+  border-color: hsl(25 95% 50% / 0.35);
+}
+
+.inline-badge-category {
+  background: linear-gradient(135deg, hsl(270 60% 60% / 0.15), hsl(280 65% 55% / 0.1));
+  color: hsl(270 70% 72%);
+  border-color: hsl(270 60% 55% / 0.2);
+}
+
+.inline-badge-category:hover {
+  background: linear-gradient(135deg, hsl(270 60% 60% / 0.25), hsl(280 65% 55% / 0.15));
+  border-color: hsl(270 60% 55% / 0.35);
+}
+
+.inline-badge-workflow {
+  background: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
+  border-color: hsl(var(--border));
+}
+
+.inline-badge-workflow:hover {
+  background: hsl(var(--muted));
+  border-color: hsl(var(--border-strong));
+  color: hsl(var(--foreground));
+}
+
+.inline-badge-chevron {
+  opacity: 0.6;
+  width: 10px;
+  height: 10px;
+}
+
+/* Actions row with divider */
+.inline-task-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid hsl(var(--border));
+}
+
+.inline-task-btn-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  background: hsl(var(--primary));
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.inline-task-btn-add:hover {
+  opacity: 0.9;
+  transform: translateY(-1px);
+}
+
+.inline-task-btn-add:active {
+  transform: translateY(0);
+}
+
+.inline-task-btn-add svg {
+  width: 14px;
+  height: 14px;
+}
+
+.inline-task-btn-cancel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 12px;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  border: none;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.inline-task-btn-cancel:hover {
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
 }
