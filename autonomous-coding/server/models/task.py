@@ -162,6 +162,7 @@ class ExecutionProgress(BaseModel):
     current_file: Optional[str] = None
     message: Optional[str] = None
     current_todo_id: Optional[str] = None
+    current_step_index: Optional[int] = None  # DEPRECATED: Use todos instead
 
     # Timestamps
     started_at: Optional[str] = None
@@ -179,6 +180,7 @@ class ExecutionProgressUpdate(BaseModel):
     current_file: Optional[str] = None
     message: Optional[str] = None
     current_todo_id: Optional[str] = None
+    current_step_index: Optional[int] = None  # DEPRECATED: Use todos instead
     error_summary: Optional[str] = None
 
 
@@ -201,6 +203,7 @@ class Task(BaseModel):
     The original description is immutable; enhanced understanding goes in context.
     """
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    title: Optional[str] = None  # Short title for display (optional for backward compat)
     description: str  # Original user input (immutable)
 
     # Categorization
@@ -337,6 +340,7 @@ class Task(BaseModel):
 
 class TaskCreate(BaseModel):
     """Request to create a new task."""
+    title: Optional[str] = None  # Short title for display
     description: str
     category: str = "functional"
     steps: list[str] = Field(default_factory=list)  # Converted to todos on creation
@@ -355,6 +359,7 @@ class TaskCreate(BaseModel):
 
 class TaskUpdate(BaseModel):
     """Request to update an existing task."""
+    title: Optional[str] = None  # Short title for display
     description: Optional[str] = None
     category: Optional[str] = None
     # Note: steps is read-only (computed from todos), use todo endpoints to modify

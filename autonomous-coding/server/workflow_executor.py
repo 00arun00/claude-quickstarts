@@ -121,11 +121,32 @@ class WorkflowExecutor:
         self.tool_count = 0
 
     def _task_to_context(self) -> dict:
-        """Convert task to context dict."""
+        """Convert task to context dict.
+
+        If task has a title, format as:
+            Task: {title}
+
+            Details:
+            {description}
+
+        Otherwise, just use description for backward compatibility.
+        """
+        # Build formatted description with title if present
+        title = getattr(self.task, "title", None)
+        description = self.task.description
+
+        if title:
+            formatted_description = f"Task: {title}\n\nDetails:\n{description}"
+        else:
+            formatted_description = description
+
         return {
             "id": self.task.id,
-            "description": self.task.description,
+            "title": title,  # Include title separately for structured access
+            "description": description,  # Original description
+            "formatted_description": formatted_description,  # Title + description combined
             "category": self.task.category,
+            "priority": getattr(self.task, "priority", "normal"),
             "steps": getattr(self.task, "steps", []),
         }
 
