@@ -36,7 +36,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field, computed_field, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 # Import workflow models
 from models.workflow import (
@@ -46,80 +46,26 @@ from models.workflow import (
     load_workflows,
     get_registry,
 )
-from models.task import Todo, TodoStatus, TaskContext, TaskPriority, VALID_PRIORITIES
+# Import task models - single source of truth
+from models.task import (
+    Todo,
+    TodoStatus,
+    TaskContext,
+    Task,
+    TaskCreate,
+    TaskUpdate,
+    TaskStatus,
+    TaskPriority,
+    VALID_PRIORITIES,
+    ExecutionProgress,
+    ExecutionProgressUpdate,
+)
 
 # =============================================================================
-# Data Models
+# Server-Specific Models (Project, Log, Agent state)
 # =============================================================================
-
-class ExecutionProgress(BaseModel):
-    """Real-time execution progress for a task."""
-    phase: str = "idle"  # idle, planning, coding, testing, complete, failed
-    phase_progress: int = 0  # 0-100 within current phase
-    overall_progress: int = 0  # 0-100 overall
-    current_file: Optional[str] = None  # Current file being worked on
-    message: Optional[str] = None  # Current activity description
-    started_at: Optional[str] = None  # When execution started
-    last_activity_at: Optional[str] = None  # Last activity timestamp (for stuck detection)
-    current_step_index: Optional[int] = None  # DEPRECATED: Use todos instead
-    error_summary: Optional[str] = None  # Brief error description if failed
-
-
-class Task(BaseModel):
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    description: str
-    category: str = "functional"  # functional, style, infra
-    status: str = "backlog"  # backlog, planned, in_progress, ready_for_review, done, failed
-    priority: int = 2  # 0=urgent, 1=high, 2=normal, 3=low
-    order: int = 0  # Order within column (lower = higher priority)
-    source: str = "user"  # Who created: user, agent, claude-xxx
-    created_at: str = Field(default_factory=lambda: datetime.now().isoformat())
-    completed_at: Optional[str] = None
-    session_id: Optional[int] = None
-    # Execution progress (real-time updates)
-    execution_progress: Optional[ExecutionProgress] = None
-
-    # Workflow execution
-    workflow_id: Optional[str] = None  # Which workflow to use
-    current_phase_id: Optional[str] = None  # Current phase
-    phase_status: dict[str, str] = Field(default_factory=dict)  # {phase_id: status}
-    context: TaskContext = Field(default_factory=TaskContext)  # Accumulated context
-    todos: list[Todo] = Field(default_factory=list)  # Phase-tagged todos
-
-    @computed_field
-    @property
-    def steps(self) -> list[str]:
-        """Computed from todos for backward compatibility."""
-        return [todo.content for todo in self.todos]
-
-
-class TaskCreate(BaseModel):
-    description: str
-    category: str = "functional"
-    steps: list[str] = Field(default_factory=list)  # Converted to todos on creation
-    priority: int = 2
-    source: str = "user"
-    workflow_id: Optional[str] = None  # Optionally assign a workflow
-
-
-class TaskUpdate(BaseModel):
-    description: Optional[str] = None
-    category: Optional[str] = None
-    # Note: steps is read-only (computed from todos), use todo endpoints to modify
-    status: Optional[str] = None
-    priority: Optional[int] = None
-    order: Optional[int] = None
-
-
-class ExecutionProgressUpdate(BaseModel):
-    """Request to update task execution progress."""
-    phase: Optional[str] = None
-    phase_progress: Optional[int] = None
-    overall_progress: Optional[int] = None
-    current_file: Optional[str] = None
-    message: Optional[str] = None
-    current_step_index: Optional[int] = None  # DEPRECATED: Use todos instead
-    error_summary: Optional[str] = None
+# Note: Task, TaskCreate, TaskUpdate, ExecutionProgress, ExecutionProgressUpdate
+# are imported from models.task (single source of truth)
 
 
 class Project(BaseModel):
