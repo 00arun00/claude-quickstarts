@@ -1,11 +1,19 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Play, Pause, Square, ArrowLeft, Plus, Wifi, WifiOff, Trash2, GripVertical, Terminal, Activity, Cpu, Sparkles, Code2, FlaskConical, CheckCircle2, XCircle, Clock, AlertTriangle, FileCode, X, Info, ScrollText, RotateCcw, Calendar, Tag, Zap, Check, Loader2, GitBranch, ChevronDown, ListChecks } from 'lucide-react'
+import { Play, Pause, Square, ArrowLeft, Plus, Wifi, WifiOff, Trash2, GripVertical, Terminal, Cpu, Sparkles, Code2, FlaskConical, CheckCircle2, XCircle, Clock, AlertTriangle, FileCode, X, Info, ScrollText, RotateCcw, Check, Loader2, GitBranch, ChevronDown, ListChecks, Pencil } from 'lucide-react'
 import { useAppStore } from '../stores/projectStore'
 import { useWebSocket } from '../hooks/useWebSocket'
 import { startAgent, pauseAgent, stopAgent, createTask, clearLogs as apiClearLogs, deleteTask, reorderTask, planTasks, recoverTask, assignWorkflow } from '../lib/api'
 import { cn } from '../lib/utils'
-import type { Task, LogEntry, Workflow } from '../lib/api'
+import { getPriorityConfig, PrioritySelector } from '../components/PrioritySelector'
+import { CategoryBadge, CategorySelector } from '../components/CategorySelector'
+import { DescriptionEditorV2 } from '../components/DescriptionEditorV2'
+import { CollapsibleDetails } from '../components/CollapsibleDetails'
+import { StatusBadge } from '../components/StatusBadge'
+import { WorkflowSelector } from '../components/WorkflowSelector'
+import { TaskCreateModal } from '../components/TaskCreateModal'
+import type { Task, LogEntry, Workflow, TaskPriority, TaskCategory } from '../lib/api'
+import { updateTask as apiUpdateTask } from '../lib/api'
 
 type TaskStatus = 'backlog' | 'planned' | 'in_progress' | 'ready_for_review' | 'done' | 'failed'
 
@@ -22,13 +30,19 @@ export function ExecuteScreen() {
   const navigate = useNavigate()
   const [logsHeight, setLogsHeight] = useState(200)
   const [isAddingTask, setIsAddingTask] = useState(false)
-  const [newTaskDesc, setNewTaskDesc] = useState('')
+  const [newTaskTitle, setNewTaskTitle] = useState('')
+  const [newTaskDescription, setNewTaskDescription] = useState('')
+  const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority>('normal')
+  const [newTaskCategory, setNewTaskCategory] = useState<TaskCategory>('functional')
+  const [newTaskWorkflowId, setNewTaskWorkflowId] = useState<string | null>(null)
+  const [showInlineDescription, setShowInlineDescription] = useState(false)
   const [draggedTask, setDraggedTask] = useState<Task | null>(null)
   const [draggedOverColumn, setDraggedOverColumn] = useState<TaskStatus | null>(null)
   const [draggedOverIndex, setDraggedOverIndex] = useState<number | null>(null)
   const [planPrompt, setPlanPrompt] = useState('')
   const [isPlanning, setIsPlanning] = useState(false)
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null)
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
 
   const {
     project,
@@ -123,6 +137,25 @@ export function ExecuteScreen() {
     setConnected(wsConnected)
   }, [wsConnected, setConnected])
 
+  // Global 'C' keyboard shortcut to open create modal
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Don't trigger if user is typing in an input, textarea, or contentEditable
+      const target = e.target as HTMLElement
+      const isTyping = target.tagName === 'INPUT' ||
+                       target.tagName === 'TEXTAREA' ||
+                       target.isContentEditable
+
+      if (!isTyping && (e.key === 'c' || e.key === 'C') && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault()
+        setIsCreateModalOpen(true)
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [])
+
   const totalTasks = tasks.length
   const doneTasks = tasks.filter((t) => t.status === 'done').length
   const progress = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0
@@ -146,15 +179,26 @@ export function ExecuteScreen() {
   }
 
   const handleAddTask = async () => {
-    if (!newTaskDesc.trim()) return
+    if (!newTaskTitle.trim()) return
     try {
-      await createTask({
-        description: newTaskDesc.trim(),
-        category: 'functional',
-        priority: 2,
+      const task = await createTask({
+        title: newTaskTitle.trim(),
+        description: newTaskDescription.trim(),
+        category: newTaskCategory,
+        priority: newTaskPriority,
         source: 'user',
       })
-      setNewTaskDesc('')
+      // If a workflow was selected, assign it after task creation
+      if (newTaskWorkflowId && task.id) {
+        await assignWorkflow(task.id, newTaskWorkflowId)
+      }
+      // Reset all form state
+      setNewTaskTitle('')
+      setNewTaskDescription('')
+      setNewTaskPriority('normal')
+      setNewTaskCategory('functional')
+      setNewTaskWorkflowId(null)
+      setShowInlineDescription(false)
       setIsAddingTask(false)
     } catch (e) { console.error('Failed to add task:', e) }
   }
@@ -439,8 +483,11 @@ export function ExecuteScreen() {
         </div>
 
         {/* Kanban Board */}
-        <div className="flex-1 p-4 overflow-auto" style={{ minHeight: 0 }}>
-          <div className="grid grid-cols-6 gap-4 h-full min-h-[400px]">
+        <div className="flex-1 p-4 overflow-x-auto overflow-y-auto" style={{ minHeight: 0 }}>
+          <div
+            className="grid gap-4 h-full min-h-[400px]"
+            style={{ gridTemplateColumns: 'repeat(6, minmax(352px, 1fr))' }}
+          >
             {COLUMNS.map((column) => (
               <div
                 key={column.status}
@@ -473,26 +520,92 @@ export function ExecuteScreen() {
 
                 <div className="kanban-column-content">
                   {column.status === 'backlog' && isAddingTask && (
-                    <div className="p-3 bg-[hsl(var(--card))] rounded-xl border-2 border-[hsl(var(--primary))]">
+                    <div className="inline-task-form">
                       <input
                         type="text"
-                        placeholder="Task description..."
-                        value={newTaskDesc}
-                        onChange={(e) => setNewTaskDesc(e.target.value)}
+                        placeholder="Task title..."
+                        value={newTaskTitle}
+                        onChange={(e) => setNewTaskTitle(e.target.value)}
                         onKeyDown={(e) => {
-                          if (e.key === 'Enter') handleAddTask()
-                          if (e.key === 'Escape') { setIsAddingTask(false); setNewTaskDesc('') }
+                          if (e.key === 'Enter' && !showInlineDescription) handleAddTask()
+                          if (e.key === 'Escape') {
+                            setIsAddingTask(false)
+                            setNewTaskTitle('')
+                            setNewTaskDescription('')
+                            setNewTaskPriority('normal')
+                            setNewTaskCategory('functional')
+                            setNewTaskWorkflowId(null)
+                            setShowInlineDescription(false)
+                          }
                         }}
                         autoFocus
-                        className="input-field w-full px-3 py-2 text-sm"
+                        className="inline-task-input"
                       />
-                      <div className="flex gap-2 mt-3">
-                        <button onClick={handleAddTask} className="btn-primary text-xs px-3 py-1.5 rounded-md">
-                          Add
+
+                      {/* Description toggle/expand */}
+                      {!showInlineDescription ? (
+                        <button
+                          type="button"
+                          onClick={() => setShowInlineDescription(true)}
+                          className="inline-task-add-desc"
+                        >
+                          <Plus className="w-3 h-3" />
+                          Add description
+                        </button>
+                      ) : (
+                        <textarea
+                          placeholder="Description (supports markdown)..."
+                          value={newTaskDescription}
+                          onChange={(e) => setNewTaskDescription(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') {
+                              setShowInlineDescription(false)
+                              setNewTaskDescription('')
+                            }
+                          }}
+                          className="inline-task-textarea"
+                          rows={3}
+                        />
+                      )}
+
+                      {/* Property selectors */}
+                      <div className="inline-task-selectors">
+                        <PrioritySelector
+                          value={newTaskPriority}
+                          onChange={setNewTaskPriority}
+                          variant="chip"
+                        />
+                        <CategorySelector
+                          value={newTaskCategory}
+                          onChange={setNewTaskCategory}
+                          variant="chip"
+                        />
+                        <WorkflowSelector
+                          value={newTaskWorkflowId}
+                          workflows={workflows}
+                          onChange={setNewTaskWorkflowId}
+                          placeholder="Workflow"
+                          variant="chip"
+                        />
+                      </div>
+
+                      {/* Actions with divider */}
+                      <div className="inline-task-actions">
+                        <button onClick={handleAddTask} className="inline-task-btn-add">
+                          <Plus className="w-3.5 h-3.5" />
+                          Add Task
                         </button>
                         <button
-                          onClick={() => { setIsAddingTask(false); setNewTaskDesc('') }}
-                          className="text-xs px-3 py-1.5 hover:bg-[hsl(var(--muted))] rounded-md text-[hsl(var(--muted-foreground))]"
+                          onClick={() => {
+                            setIsAddingTask(false)
+                            setNewTaskTitle('')
+                            setNewTaskDescription('')
+                            setNewTaskPriority('normal')
+                            setNewTaskCategory('functional')
+                            setNewTaskWorkflowId(null)
+                            setShowInlineDescription(false)
+                          }}
+                          className="inline-task-btn-cancel"
                         >
                           Cancel
                         </button>
@@ -609,6 +722,26 @@ export function ExecuteScreen() {
           }}
         />
       )}
+
+      {/* Task Create Modal - opens with 'C' key */}
+      <TaskCreateModal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        workflows={workflows}
+        onSubmit={async ({ title, description, priority, category, workflowId }) => {
+          const task = await createTask({
+            title,
+            description,
+            priority,
+            category,
+            source: 'user',
+          })
+          // If a workflow was selected, assign it after task creation
+          if (workflowId && task.id) {
+            await assignWorkflow(task.id, workflowId)
+          }
+        }}
+      />
     </div>
   )
 }
@@ -823,9 +956,6 @@ function TaskCard({ task, taskIndex, workflows, onDelete, onAssignWorkflow, onCl
     }
   }
 
-  const categoryClass = task.category === 'style' ? 'category-style' :
-                        task.category === 'infra' ? 'category-infra' : 'category-functional'
-
   return (
     <div
       draggable
@@ -861,7 +991,10 @@ function TaskCard({ task, taskIndex, workflows, onDelete, onAssignWorkflow, onCl
             </div>
           )}
 
-          <p className="text-sm leading-snug">{task.description}</p>
+          <p className="text-sm leading-snug font-medium">{task.title || task.description}</p>
+          {task.title && task.description && (
+            <p className="text-xs text-[hsl(var(--muted-foreground))] mt-1 line-clamp-2">{task.description}</p>
+          )}
 
           {isExecuting && progress && (
             isStuck ? (
@@ -889,13 +1022,16 @@ function TaskCard({ task, taskIndex, workflows, onDelete, onAssignWorkflow, onCl
           )}
 
           <div className="flex items-center gap-2 mt-2.5 flex-wrap">
-            <span className={cn("badge border", categoryClass)}>
-              {task.category}
-            </span>
+            <CategoryBadge category={task.category} />
 
-            {task.priority <= 1 && (
-              <span className="badge badge-failed">
-                P{task.priority}
+            {task.priority !== 'normal' && (
+              <span className={cn(
+                "badge",
+                task.priority === 'urgent' && "bg-red-500/20 text-red-400 border-red-500/30",
+                task.priority === 'high' && "bg-orange-500/20 text-orange-400 border-orange-500/30",
+                task.priority === 'low' && "bg-gray-500/20 text-gray-400 border-gray-500/30"
+              )}>
+                {getPriorityConfig(task.priority).label}
               </span>
             )}
 
@@ -980,6 +1116,11 @@ function TaskDetailModal({ task, logs, workflows, onClose, onDelete, onRecover }
   const assignedWorkflow = task.workflow_id ? workflows.find(w => w.id === task.workflow_id) : null
   const [activeTab, setActiveTab] = useState<TabId>('overview')
   const [isRecovering, setIsRecovering] = useState(false)
+  const [isEditingTitle, setIsEditingTitle] = useState(false)
+  const [editedTitle, setEditedTitle] = useState(task.title || task.description)
+  const [editedDescription, setEditedDescription] = useState(task.description)
+  const [editedPriority, setEditedPriority] = useState<TaskPriority>(task.priority)
+  const [editedCategory, setEditedCategory] = useState<TaskCategory>(task.category)
 
   const progress = task.execution_progress
   const phase = progress?.phase || 'idle'
@@ -987,6 +1128,46 @@ function TaskDetailModal({ task, logs, workflows, onClose, onDelete, onRecover }
   const isFailed = task.status === 'failed' || phase === 'failed'
 
   const { isStuck, stuckDuration } = useStuckDetection(progress?.last_activity_at, isExecuting)
+
+  const handleSaveTitle = async () => {
+    if (editedTitle.trim() && editedTitle !== (task.title || task.description)) {
+      try {
+        await apiUpdateTask(task.id, { title: editedTitle.trim() })
+      } catch (e) {
+        console.error('Failed to update title:', e)
+      }
+    }
+    setIsEditingTitle(false)
+  }
+
+  const handleSavePriority = async (newPriority: TaskPriority) => {
+    setEditedPriority(newPriority)
+    try {
+      await apiUpdateTask(task.id, { priority: newPriority })
+    } catch (e) {
+      console.error('Failed to update priority:', e)
+    }
+  }
+
+  const handleSaveCategory = async (newCategory: TaskCategory) => {
+    setEditedCategory(newCategory)
+    try {
+      await apiUpdateTask(task.id, { category: newCategory })
+    } catch (e) {
+      console.error('Failed to update category:', e)
+    }
+  }
+
+  const handleSaveDescription = async (newDescription: string) => {
+    setEditedDescription(newDescription)
+    if (newDescription !== task.description) {
+      try {
+        await apiUpdateTask(task.id, { description: newDescription })
+      } catch (e) {
+        console.error('Failed to update description:', e)
+      }
+    }
+  }
 
   const handleRecover = async () => {
     setIsRecovering(true)
@@ -1020,9 +1201,6 @@ function TaskDetailModal({ task, logs, workflows, onClose, onDelete, onRecover }
     return () => window.removeEventListener('keydown', handleEscape)
   }, [onClose])
 
-  const categoryClass = task.category === 'style' ? 'category-style' :
-                        task.category === 'infra' ? 'category-infra' : 'category-functional'
-
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-content animate-fade-in-up" onClick={(e) => e.stopPropagation()}>
@@ -1031,6 +1209,7 @@ function TaskDetailModal({ task, logs, workflows, onClose, onDelete, onRecover }
           <div className="flex-1 min-w-0 pr-4">
             <div className="flex items-center gap-2 mb-2">
               <PhaseBadge phase={phase as keyof typeof phaseConfig} />
+              <StatusBadge status={task.status} />
               {isStuck && (
                 <span className="badge badge-testing">
                   <AlertTriangle className="w-3 h-3" />
@@ -1038,12 +1217,43 @@ function TaskDetailModal({ task, logs, workflows, onClose, onDelete, onRecover }
                 </span>
               )}
             </div>
-            <h2 className="text-lg font-display leading-tight">{task.description}</h2>
-            <div className="flex items-center gap-2 mt-2 flex-wrap">
-              <span className={cn("badge border", categoryClass)}>
-                {task.category}
-              </span>
-              <span className="text-xs text-[hsl(var(--muted-foreground))] font-mono">
+            {isEditingTitle ? (
+              <input
+                type="text"
+                value={editedTitle}
+                onChange={(e) => setEditedTitle(e.target.value)}
+                onBlur={handleSaveTitle}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleSaveTitle()
+                  if (e.key === 'Escape') {
+                    setEditedTitle(task.title || task.description)
+                    setIsEditingTitle(false)
+                  }
+                }}
+                autoFocus
+                className="text-lg font-display leading-tight bg-transparent border-b-2 border-violet-500 outline-none w-full"
+              />
+            ) : (
+              <h2
+                className="text-lg font-display leading-tight cursor-pointer hover:text-violet-400 transition-colors group flex items-center gap-2"
+                onClick={() => setIsEditingTitle(true)}
+              >
+                {task.title || task.description}
+                <Pencil className="w-4 h-4 opacity-0 group-hover:opacity-100 transition-opacity" />
+              </h2>
+            )}
+            <div className="flex items-center gap-2 mt-3 flex-wrap">
+              <PrioritySelector
+                value={editedPriority}
+                onChange={handleSavePriority}
+                variant="badge"
+              />
+              <CategorySelector
+                value={editedCategory}
+                onChange={handleSaveCategory}
+                variant="badge"
+              />
+              <span className="text-xs text-[hsl(var(--muted-foreground))] font-mono ml-auto">
                 {task.id.slice(0, 8)}
               </span>
             </div>
@@ -1055,6 +1265,41 @@ function TaskDetailModal({ task, logs, workflows, onClose, onDelete, onRecover }
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {/* Progress Sub-header - between header and tabs */}
+        {progress && progress.phase !== 'idle' && (
+          <div className="progress-subheader">
+            <Cpu className="w-4 h-4 text-[hsl(var(--primary))]" />
+            <div className="flex-1 flex flex-col gap-1">
+              <div className="flex items-center gap-2">
+                <div className="flex-1 h-1.5 bg-[hsl(var(--muted))] rounded-full overflow-hidden">
+                  <div
+                    className={cn(
+                      "h-full rounded-full transition-all duration-300",
+                      isStuck ? "bg-[hsl(var(--warning))]" : "bg-[hsl(var(--primary))]"
+                    )}
+                    style={{ width: `${progress.overall_progress}%` }}
+                  />
+                </div>
+                <span className="text-xs font-mono text-[hsl(var(--primary))] font-medium min-w-[36px]">
+                  {progress.overall_progress}%
+                </span>
+              </div>
+              {progress.message && (
+                <div className="flex items-center gap-2 text-xs text-[hsl(var(--muted-foreground))]">
+                  {progress.current_file && <FileCode className="w-3 h-3 text-[hsl(var(--primary))]" />}
+                  <span className="truncate">{progress.message}</span>
+                </div>
+              )}
+              {isStuck && (
+                <div className="flex items-center gap-1.5 text-xs text-[hsl(var(--warning))]">
+                  <AlertTriangle className="w-3 h-3" />
+                  <span>No activity for {Math.floor(stuckDuration / 60)}m {stuckDuration % 60}s</span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Tabs */}
         <div className="flex border-b border-[hsl(var(--border))] px-5">
@@ -1084,10 +1329,28 @@ function TaskDetailModal({ task, logs, workflows, onClose, onDelete, onRecover }
         {/* Tab Content */}
         <div className="flex-1 overflow-auto p-5">
           {activeTab === 'overview' && (
-            <OverviewTab task={task} progress={progress} isStuck={isStuck} stuckDuration={stuckDuration} />
+            <OverviewTab
+              task={task}
+              progress={progress}
+              description={editedDescription}
+              onDescriptionChange={handleSaveDescription}
+            />
           )}
           {activeTab === 'workflow' && (
-            <WorkflowTab task={task} workflow={assignedWorkflow} />
+            <WorkflowTab
+              task={task}
+              workflow={assignedWorkflow}
+              workflows={workflows}
+              onAssignWorkflow={async (workflowId) => {
+                if (workflowId) {
+                  try {
+                    await assignWorkflow(task.id, workflowId)
+                  } catch (e) {
+                    console.error('Failed to assign workflow:', e)
+                  }
+                }
+              }}
+            />
           )}
           {activeTab === 'todos' && (
             <TodosTab task={task} />
@@ -1144,11 +1407,11 @@ function TaskDetailModal({ task, logs, workflows, onClose, onDelete, onRecover }
 // TAB COMPONENTS
 // ============================================
 
-function OverviewTab({ task, progress, isStuck, stuckDuration }: {
+function OverviewTab({ task, progress, description, onDescriptionChange }: {
   task: Task
   progress: Task['execution_progress']
-  isStuck: boolean
-  stuckDuration: number
+  description: string
+  onDescriptionChange: (value: string) => void
 }) {
   const formatDate = (dateStr?: string | null) => {
     if (!dateStr) return '-'
@@ -1157,38 +1420,6 @@ function OverviewTab({ task, progress, isStuck, stuckDuration }: {
 
   return (
     <div className="space-y-6">
-      {progress && progress.phase !== 'idle' && (
-        <div className="p-4 rounded-lg bg-[hsl(var(--background-subtle))] border border-[hsl(var(--border))]">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-sm font-medium">Progress</span>
-            <span className="text-sm font-mono text-[hsl(var(--primary))]">
-              {progress.overall_progress}%
-            </span>
-          </div>
-          <div className="progress-bar mb-3">
-            <div
-              className={cn(
-                "progress-bar-fill",
-                isStuck && "bg-[hsl(var(--warning))]"
-              )}
-              style={{ width: `${progress.overall_progress}%` }}
-            />
-          </div>
-          {progress.message && (
-            <div className="flex items-center gap-2 text-xs text-[hsl(var(--muted-foreground))] font-mono">
-              {progress.current_file && <FileCode className="w-3.5 h-3.5 text-[hsl(var(--primary))]" />}
-              <span>{progress.message}</span>
-            </div>
-          )}
-          {isStuck && (
-            <div className="mt-3 flex items-center gap-2 text-xs text-[hsl(var(--warning-foreground))]">
-              <AlertTriangle className="w-3.5 h-3.5" />
-              <span>No activity for {Math.floor(stuckDuration / 60)}m {stuckDuration % 60}s</span>
-            </div>
-          )}
-        </div>
-      )}
-
       {progress?.error_summary && (
         <div className="p-4 rounded-lg bg-[hsl(var(--destructive-subtle))] border border-[hsl(var(--destructive))/0.3]">
           <div className="flex items-start gap-2">
@@ -1201,14 +1432,22 @@ function OverviewTab({ task, progress, isStuck, stuckDuration }: {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-4">
-        <MetadataItem icon={Tag} label="Category" value={task.category} />
-        <MetadataItem icon={Zap} label="Priority" value={`P${task.priority}`} />
-        <MetadataItem icon={Calendar} label="Created" value={formatDate(task.created_at)} />
-        <MetadataItem icon={CheckCircle2} label="Completed" value={formatDate(task.completed_at)} />
-        <MetadataItem icon={Activity} label="Status" value={task.status} />
-        <MetadataItem icon={Info} label="Source" value={task.source} />
+      {/* Description Section */}
+      <div className="description-section">
+        <span className="description-label">Description</span>
+        <DescriptionEditorV2
+          value={description}
+          onChange={onDescriptionChange}
+          placeholder="Add a description... (supports markdown)"
+        />
       </div>
+
+      {/* Collapsible Details */}
+      <CollapsibleDetails
+        createdAt={task.created_at}
+        completedAt={task.completed_at}
+        source={task.source}
+      />
 
       {progress?.started_at && (
         <div className="p-4 rounded-lg bg-[hsl(var(--background-subtle))] border border-[hsl(var(--border))]">
@@ -1229,99 +1468,103 @@ function OverviewTab({ task, progress, isStuck, stuckDuration }: {
   )
 }
 
-function MetadataItem({ icon: Icon, label, value }: { icon: typeof Tag; label: string; value: string }) {
-  return (
-    <div className="flex items-center gap-3 p-3 rounded-lg bg-[hsl(var(--background-subtle))] border border-[hsl(var(--border))]">
-      <Icon className="w-4 h-4 text-[hsl(var(--muted-foreground))]" />
-      <div>
-        <span className="text-xs text-[hsl(var(--muted-foreground))] block">{label}</span>
-        <span className="text-sm font-medium capitalize">{value}</span>
-      </div>
-    </div>
-  )
-}
-
-function WorkflowTab({ task, workflow }: { task: Task; workflow: Workflow | null | undefined }) {
-  if (!workflow) {
-    return (
-      <div className="flex flex-col items-center justify-center py-12 text-[hsl(var(--muted-foreground))]">
-        <GitBranch className="w-12 h-12 opacity-30 mb-3" />
-        <p className="text-sm">No workflow assigned</p>
-        <p className="text-xs mt-1">Assign a workflow from the task card</p>
-      </div>
-    )
-  }
-
+function WorkflowTab({ task, workflow, workflows, onAssignWorkflow }: {
+  task: Task
+  workflow: Workflow | null | undefined
+  workflows: Workflow[]
+  onAssignWorkflow: (workflowId: string | null) => void
+}) {
   return (
     <div className="space-y-4">
-      <div className="p-3 rounded-lg bg-[hsl(var(--primary-subtle))] border border-[hsl(var(--primary))/0.2]">
-        <div className="flex items-center gap-2 mb-1">
-          <GitBranch className="w-4 h-4 text-[hsl(var(--primary))]" />
-          <span className="font-medium text-[hsl(var(--primary))]">{workflow.name}</span>
-        </div>
-        <p className="text-xs text-[hsl(var(--muted-foreground))]">{workflow.description}</p>
+      {/* Workflow Selector */}
+      <div className="flex items-center gap-3">
+        <span className="text-sm font-medium">Assigned Workflow</span>
+        <WorkflowSelector
+          value={task.workflow_id || null}
+          workflows={workflows}
+          onChange={onAssignWorkflow}
+          placeholder="Select a workflow"
+        />
       </div>
 
-      <div className="space-y-2">
-        <span className="text-sm font-medium">Phases</span>
-        {workflow.phases.map((phase, i) => {
-          const phaseStatus = task.phase_status?.[phase.id] || 'pending'
-          const isComplete = phaseStatus === 'done'
-          const isActive = phaseStatus === 'in_progress'
+      {!workflow ? (
+        <div className="flex flex-col items-center justify-center py-12 text-[hsl(var(--muted-foreground))]">
+          <GitBranch className="w-12 h-12 opacity-30 mb-3" />
+          <p className="text-sm">No workflow assigned</p>
+          <p className="text-xs mt-1">Select a workflow above to assign it</p>
+        </div>
+      ) : (
+        <>
+          <div className="p-3 rounded-lg bg-[hsl(var(--primary-subtle))] border border-[hsl(var(--primary))/0.2]">
+            <div className="flex items-center gap-2 mb-1">
+              <GitBranch className="w-4 h-4 text-[hsl(var(--primary))]" />
+              <span className="font-medium text-[hsl(var(--primary))]">{workflow.name}</span>
+            </div>
+            <p className="text-xs text-[hsl(var(--muted-foreground))]">{workflow.description}</p>
+          </div>
 
-          return (
-            <div
-              key={phase.id}
-              className={cn(
-                "flex items-start gap-3 p-3 rounded-lg border transition-all",
-                isComplete && "bg-[hsl(var(--success-subtle))] border-[hsl(var(--success))/0.2]",
-                isActive && "bg-[hsl(var(--primary-subtle))] border-[hsl(var(--primary))/0.2]",
-                !isComplete && !isActive && "bg-[hsl(var(--background-subtle))] border-[hsl(var(--border))]"
-              )}
-            >
-              <div className={cn(
-                "w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5",
-                isComplete && "bg-[hsl(var(--success))] text-white",
-                isActive && "bg-[hsl(var(--primary))] text-white",
-                !isComplete && !isActive && "bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]"
-              )}>
-                {isComplete ? (
-                  <Check className="w-3.5 h-3.5" />
-                ) : isActive ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <span className="text-xs font-mono">{i + 1}</span>
-                )}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className={cn(
-                    "text-sm font-medium",
-                    isComplete && "text-[hsl(var(--success-foreground))]",
-                    isActive && "text-[hsl(var(--primary))]"
+          <div className="space-y-2">
+            <span className="text-sm font-medium">Phases</span>
+            {workflow.phases.map((phase, i) => {
+              const phaseStatus = task.phase_status?.[phase.id] || 'pending'
+              const isComplete = phaseStatus === 'done'
+              const isActive = phaseStatus === 'in_progress'
+
+              return (
+                <div
+                  key={phase.id}
+                  className={cn(
+                    "flex items-start gap-3 p-3 rounded-lg border transition-all",
+                    isComplete && "bg-[hsl(var(--success-subtle))] border-[hsl(var(--success))/0.2]",
+                    isActive && "bg-[hsl(var(--primary-subtle))] border-[hsl(var(--primary))/0.2]",
+                    !isComplete && !isActive && "bg-[hsl(var(--background-subtle))] border-[hsl(var(--border))]"
+                  )}
+                >
+                  <div className={cn(
+                    "w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5",
+                    isComplete && "bg-[hsl(var(--success))] text-white",
+                    isActive && "bg-[hsl(var(--primary))] text-white",
+                    !isComplete && !isActive && "bg-[hsl(var(--muted))] text-[hsl(var(--muted-foreground))]"
                   )}>
-                    {phase.name}
-                  </span>
-                  <span className="text-xs text-[hsl(var(--muted-foreground))]">
-                    ~{phase.estimated_minutes}m
+                    {isComplete ? (
+                      <Check className="w-3.5 h-3.5" />
+                    ) : isActive ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <span className="text-xs font-mono">{i + 1}</span>
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className={cn(
+                        "text-sm font-medium",
+                        isComplete && "text-[hsl(var(--success-foreground))]",
+                        isActive && "text-[hsl(var(--primary))]"
+                      )}>
+                        {phase.name}
+                      </span>
+                      <span className="text-xs text-[hsl(var(--muted-foreground))]">
+                        ~{phase.estimated_minutes}m
+                      </span>
+                    </div>
+                    <p className="text-xs text-[hsl(var(--muted-foreground))] mt-0.5 line-clamp-2">
+                      {phase.description}
+                    </p>
+                  </div>
+                  <span className={cn(
+                    "badge",
+                    isComplete && "badge-complete",
+                    isActive && "badge-coding",
+                    !isComplete && !isActive && "badge-idle"
+                  )}>
+                    {phase.weight}%
                   </span>
                 </div>
-                <p className="text-xs text-[hsl(var(--muted-foreground))] mt-0.5 line-clamp-2">
-                  {phase.description}
-                </p>
-              </div>
-              <span className={cn(
-                "badge",
-                isComplete && "badge-complete",
-                isActive && "badge-coding",
-                !isComplete && !isActive && "badge-idle"
-              )}>
-                {phase.weight}%
-              </span>
-            </div>
-          )
-        })}
-      </div>
+              )
+            })}
+          </div>
+        </>
+      )}
     </div>
   )
 }
