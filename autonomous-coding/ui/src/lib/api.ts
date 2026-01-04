@@ -10,6 +10,7 @@ const API_BASE = 'http://localhost:8080/api'
 // Type aliases for stricter typing
 export type TaskStatus = 'backlog' | 'planned' | 'in_progress' | 'ready_for_review' | 'done' | 'failed'
 export type TaskCategory = 'functional' | 'style' | 'infra'
+export type TaskPriority = 'urgent' | 'high' | 'normal' | 'low'
 export type ProjectStatus = 'describing' | 'planning' | 'ready' | 'running' | 'paused' | 'completed'
 export type AgentStatus = 'stopped' | 'running' | 'paused'
 export type ExecutionPhase = 'idle' | 'planning' | 'coding' | 'testing' | 'complete' | 'failed'
@@ -74,11 +75,12 @@ export interface TaskContext {
 
 export interface Task {
   id: string
+  title?: string  // Optional for backward compatibility with legacy tasks
   description: string
   category: TaskCategory
   steps: string[]  // Computed from todos (read-only)
   status: TaskStatus
-  priority: number
+  priority: TaskPriority
   order: number
   source: string
   created_at: string
@@ -148,19 +150,30 @@ export async function fetchTasks(): Promise<Task[]> {
  * @example
  * ```typescript
  * const newTask = await createTask({
- *   description: 'Implement user authentication',
+ *   title: 'Implement user authentication',
+ *   description: 'Add JWT-based auth with login/logout flows',
  *   category: 'functional',
- *   priority: 1
+ *   priority: 'high'
  * });
  * ```
  */
 export async function createTask(task: Partial<Task>): Promise<Task> {
+  console.log('[API] createTask payload:', task)
   const res = await fetch(`${API_BASE}/tasks`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(task),
   })
-  if (!res.ok) throw new Error('Failed to create task')
+  if (!res.ok) {
+    const errorText = await res.text()
+    console.error('[API] createTask error:', res.status, errorText)
+    let detail = `Server returned ${res.status}`
+    try {
+      const errorData = JSON.parse(errorText)
+      detail = errorData.detail || detail
+    } catch {}
+    throw new Error(`Failed to create task: ${detail}`)
+  }
   return res.json()
 }
 
@@ -176,7 +189,7 @@ export async function createTask(task: Partial<Task>): Promise<Task> {
  * ```typescript
  * const updatedTask = await updateTask('task-123', {
  *   status: 'in_progress',
- *   priority: 0
+ *   priority: 'urgent'
  * });
  * ```
  */
@@ -446,7 +459,7 @@ export async function clearLogs(): Promise<void> {
  *
  * @param prompt - Natural language description of what needs to be done
  * @param category - The category for generated tasks (default: 'functional')
- * @param priority - The priority level for generated tasks (default: 2)
+ * @param priority - The priority level for generated tasks (default: 'normal')
  * @returns A promise that resolves to an object containing the generated tasks
  * @throws {Error} If the request fails or server responds with an error
  *
@@ -455,12 +468,12 @@ export async function clearLogs(): Promise<void> {
  * const result = await planTasks(
  *   'Add user authentication with JWT',
  *   'functional',
- *   1
+ *   'high'
  * );
  * console.log(`Generated ${result.tasks.length} tasks`);
  * ```
  */
-export async function planTasks(prompt: string, category = 'functional', priority = 2): Promise<{ tasks: Task[] }> {
+export async function planTasks(prompt: string, category: TaskCategory = 'functional', priority: TaskPriority = 'normal'): Promise<{ tasks: Task[] }> {
   const res = await fetch(`${API_BASE}/agent/plan`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
