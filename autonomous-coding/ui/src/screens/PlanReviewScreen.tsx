@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, FileText, ListChecks, Check, RefreshCw, Plus, ChevronRight, Hash, Layers } from 'lucide-react'
 import { useProjectStore } from '../stores/projectStore'
 import { cn } from '../lib/utils'
+import { getPriorityConfig } from '../components/PrioritySelector'
+import { CategoryBadge } from '../components/CategorySelector'
 import type { Task } from '../lib/api'
 
 const MOCK_SPEC = `# Task Management App
@@ -41,23 +43,17 @@ A modern kanban-style task management application with drag-and-drop functionali
 `
 
 const MOCK_TASKS: Task[] = [
-  { id: '1', description: 'User can sign up with email and password', category: 'functional', steps: ['Navigate to signup page', 'Fill in email and password', 'Click submit', 'Verify account created'], status: 'backlog', priority: 0, order: 0, source: 'planner', created_at: new Date().toISOString() },
-  { id: '2', description: 'User can log in with credentials', category: 'functional', steps: ['Navigate to login page', 'Enter credentials', 'Click login', 'Verify redirected to dashboard'], status: 'backlog', priority: 0, order: 1, source: 'planner', created_at: new Date().toISOString() },
-  { id: '3', description: 'User can create a new board', category: 'functional', steps: ['Click new board button', 'Enter board name', 'Confirm creation', 'Verify board appears'], status: 'backlog', priority: 1, order: 2, source: 'planner', created_at: new Date().toISOString() },
-  { id: '4', description: 'User can add a task to a column', category: 'functional', steps: ['Open board', 'Click add task', 'Enter task details', 'Verify task appears in column'], status: 'backlog', priority: 1, order: 3, source: 'planner', created_at: new Date().toISOString() },
-  { id: '5', description: 'User can drag task between columns', category: 'functional', steps: ['Open board with tasks', 'Drag task from one column', 'Drop in another column', 'Verify task moved'], status: 'backlog', priority: 1, order: 4, source: 'planner', created_at: new Date().toISOString() },
-  { id: '6', description: 'User can edit task inline', category: 'functional', steps: ['Click on task', 'Edit title or description', 'Save changes', 'Verify changes persisted'], status: 'backlog', priority: 2, order: 5, source: 'planner', created_at: new Date().toISOString() },
-  { id: '7', description: 'User can delete a task', category: 'functional', steps: ['Click task menu', 'Select delete', 'Confirm deletion', 'Verify task removed'], status: 'backlog', priority: 2, order: 6, source: 'planner', created_at: new Date().toISOString() },
-  { id: '8', description: 'App displays in dark mode when toggled', category: 'style', steps: ['Open settings', 'Toggle dark mode', 'Verify all components use dark theme'], status: 'backlog', priority: 3, order: 7, source: 'planner', created_at: new Date().toISOString() },
-  { id: '9', description: 'Board is responsive on mobile', category: 'style', steps: ['Open board on mobile viewport', 'Verify columns stack or scroll', 'Verify touch interactions work'], status: 'backlog', priority: 3, order: 8, source: 'planner', created_at: new Date().toISOString() },
-  { id: '10', description: 'User can assign labels to tasks', category: 'functional', steps: ['Click on task', 'Open label selector', 'Choose label', 'Verify label displayed'], status: 'backlog', priority: 2, order: 9, source: 'planner', created_at: new Date().toISOString() },
+  { id: '1', title: 'User can sign up with email and password', description: '', category: 'functional', steps: ['Navigate to signup page', 'Fill in email and password', 'Click submit', 'Verify account created'], status: 'backlog', priority: 'urgent', order: 0, source: 'planner', created_at: new Date().toISOString() },
+  { id: '2', title: 'User can log in with credentials', description: '', category: 'functional', steps: ['Navigate to login page', 'Enter credentials', 'Click login', 'Verify redirected to dashboard'], status: 'backlog', priority: 'urgent', order: 1, source: 'planner', created_at: new Date().toISOString() },
+  { id: '3', title: 'User can create a new board', description: '', category: 'functional', steps: ['Click new board button', 'Enter board name', 'Confirm creation', 'Verify board appears'], status: 'backlog', priority: 'high', order: 2, source: 'planner', created_at: new Date().toISOString() },
+  { id: '4', title: 'User can add a task to a column', description: '', category: 'functional', steps: ['Open board', 'Click add task', 'Enter task details', 'Verify task appears in column'], status: 'backlog', priority: 'high', order: 3, source: 'planner', created_at: new Date().toISOString() },
+  { id: '5', title: 'User can drag task between columns', description: '', category: 'functional', steps: ['Open board with tasks', 'Drag task from one column', 'Drop in another column', 'Verify task moved'], status: 'backlog', priority: 'high', order: 4, source: 'planner', created_at: new Date().toISOString() },
+  { id: '6', title: 'User can edit task inline', description: '', category: 'functional', steps: ['Click on task', 'Edit title or description', 'Save changes', 'Verify changes persisted'], status: 'backlog', priority: 'normal', order: 5, source: 'planner', created_at: new Date().toISOString() },
+  { id: '7', title: 'User can delete a task', description: '', category: 'functional', steps: ['Click task menu', 'Select delete', 'Confirm deletion', 'Verify task removed'], status: 'backlog', priority: 'normal', order: 6, source: 'planner', created_at: new Date().toISOString() },
+  { id: '8', title: 'App displays in dark mode when toggled', description: '', category: 'style', steps: ['Open settings', 'Toggle dark mode', 'Verify all components use dark theme'], status: 'backlog', priority: 'low', order: 7, source: 'planner', created_at: new Date().toISOString() },
+  { id: '9', title: 'Board is responsive on mobile', description: '', category: 'style', steps: ['Open board on mobile viewport', 'Verify columns stack or scroll', 'Verify touch interactions work'], status: 'backlog', priority: 'low', order: 8, source: 'planner', created_at: new Date().toISOString() },
+  { id: '10', title: 'User can assign labels to tasks', description: '', category: 'functional', steps: ['Click on task', 'Open label selector', 'Choose label', 'Verify label displayed'], status: 'backlog', priority: 'normal', order: 9, source: 'planner', created_at: new Date().toISOString() },
 ]
-
-const categoryStyles = {
-  functional: 'category-functional',
-  style: 'category-style',
-  infra: 'category-infra',
-}
 
 export function PlanReviewScreen() {
   const navigate = useNavigate()
@@ -84,11 +80,12 @@ export function PlanReviewScreen() {
   const handleAddTask = () => {
     const newTask: Task = {
       id: crypto.randomUUID(),
-      description: 'New task - click to edit',
+      title: 'New task - click to edit',
+      description: '',
       category: 'functional',
       steps: ['Step 1', 'Step 2'],
       status: 'backlog',
-      priority: 2,
+      priority: 'normal',
       order: tasks.length,
       source: 'user',
       created_at: new Date().toISOString(),
@@ -96,8 +93,8 @@ export function PlanReviewScreen() {
     setTasks([...tasks, newTask])
   }
 
-  const priorityTasks = tasks.filter((t) => t.priority <= 1).length
-  const regularTasks = tasks.filter((t) => t.priority > 1).length
+  const priorityTasks = tasks.filter((t) => t.priority === 'urgent' || t.priority === 'high').length
+  const regularTasks = tasks.filter((t) => t.priority === 'normal' || t.priority === 'low').length
 
   return (
     <div className="min-h-screen flex flex-col bg-[hsl(var(--background))]">
@@ -189,7 +186,6 @@ export function PlanReviewScreen() {
             <div className="flex-1 overflow-auto p-3">
               <div className="space-y-2">
                 {tasks.map((task, index) => {
-                  const categoryClass = categoryStyles[task.category as keyof typeof categoryStyles] || 'category-functional'
                   const isExpanded = expandedTask === task.id
 
                   return (
@@ -215,16 +211,22 @@ export function PlanReviewScreen() {
                         </div>
 
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm leading-relaxed">{task.description}</p>
+                          <p className="text-sm leading-relaxed font-medium">{task.title || task.description}</p>
+                          {task.title && task.description && (
+                            <p className="text-xs text-[hsl(var(--muted-foreground))] mt-1 line-clamp-2">{task.description}</p>
+                          )}
 
                           <div className="flex items-center gap-2 mt-2 flex-wrap">
-                            <span className={cn("badge border", categoryClass)}>
-                              {task.category}
-                            </span>
+                            <CategoryBadge category={task.category} />
 
-                            {task.priority <= 1 && (
-                              <span className="badge badge-failed">
-                                P{task.priority}
+                            {task.priority !== 'normal' && (
+                              <span className={cn(
+                                "badge",
+                                task.priority === 'urgent' && "bg-red-500/20 text-red-400 border-red-500/30",
+                                task.priority === 'high' && "bg-orange-500/20 text-orange-400 border-orange-500/30",
+                                task.priority === 'low' && "bg-gray-500/20 text-gray-400 border-gray-500/30"
+                              )}>
+                                {getPriorityConfig(task.priority).label}
                               </span>
                             )}
 
